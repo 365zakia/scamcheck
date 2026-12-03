@@ -8,8 +8,8 @@ from datetime import datetime, timedelta
 
 
 SAMPLE_NOTICE = (
-    "Sample preview data - detection engine has not been implemented yet. "
-    "Do not treat these results as real threat analysis."
+    "Data sampel/pratinjau - Detection Engine belum diimplementasikan. "
+    "Jangan anggap hasil ini sebagai analisis ancaman nyata."
 )
 
 
@@ -63,11 +63,11 @@ def get_dashboard_data() -> dict:
         },
         "recent_scans": recent,
         "threat_stats": [
-            {"label": "Phishing URL", "value": 14, "color": "pink"},
-            {"label": "Fake Banking", "value": 9, "color": "green"},
-            {"label": "Delivery Scam", "value": 7, "color": "pink"},
-            {"label": "E-Wallet Scam", "value": 4, "color": "green"},
-            {"label": "Other", "value": 3, "color": "pink"},
+            {"label": "URL Phishing", "value": 14, "color": "pink"},
+            {"label": "Perbankan Palsu", "value": 9, "color": "green"},
+            {"label": "Scam Pengiriman", "value": 7, "color": "pink"},
+            {"label": "Scam E-Wallet", "value": 4, "color": "green"},
+            {"label": "Lainnya", "value": 3, "color": "pink"},
         ],
     }
 
@@ -107,7 +107,7 @@ def get_intelligence_data() -> dict:
         "sample_notice": SAMPLE_NOTICE,
         "categories": [
             {
-                "name": "Fake Banking",
+                "name": "Perbankan Palsu",
                 "icon": "bank",
                 "risk": "High",
                 "summary": "Penipuan yang mengatasnamakan bank untuk mencuri data sensitif atau mengarahkan korban ke situs palsu.",
@@ -115,7 +115,7 @@ def get_intelligence_data() -> dict:
                 "prevention": "Jangan klik link mencurigakan; verifikasi melalui kanal resmi bank." ,
             },
             {
-                "name": "Delivery Scam",
+                "name": "Scam Pengiriman",
                 "icon": "package",
                 "risk": "Medium",
                 "summary": "Pesan palsu tentang paket tertahan/ongkir yang meminta pembayaran atau data pribadi.",
@@ -123,7 +123,7 @@ def get_intelligence_data() -> dict:
                 "prevention": "Cek resi hanya di aplikasi/website resmi ekspedisi.",
             },
             {
-                "name": "E-Wallet Scam",
+                "name": "Scam E-Wallet",
                 "icon": "wallet",
                 "risk": "High",
                 "summary": "Penipuan mengatasnamakan e-wallet/promo saldo yang memancing klik link atau kode verifikasi.",
@@ -131,7 +131,7 @@ def get_intelligence_data() -> dict:
                 "prevention": "Jangan bagikan OTP; hubungi CS melalui aplikasi resmi.",
             },
             {
-                "name": "Fake Job Vacancy",
+                "name": "Lowongan Kerja Palsu",
                 "icon": "briefcase",
                 "risk": "Medium",
                 "summary": "Lowongan kerja palsu yang meminta biaya pendaftaran atau data pribadi berlebihan.",
@@ -139,7 +139,7 @@ def get_intelligence_data() -> dict:
                 "prevention": "Verifikasi perusahaan dan jangan bayar biaya rekrutmen.",
             },
             {
-                "name": "Giveaway Scam",
+                "name": "Scam Hadiah",
                 "icon": "gift",
                 "risk": "Medium",
                 "summary": "Hadiah/promo palsu untuk mengumpulkan data, mengarahkan ke phishing, atau meminta transfer.",
@@ -147,7 +147,7 @@ def get_intelligence_data() -> dict:
                 "prevention": "Cek akun resmi penyelenggara dan hindari link tidak terpercaya.",
             },
             {
-                "name": "Government Impersonation",
+                "name": "Penyamaran Instansi Pemerintah",
                 "icon": "shield",
                 "risk": "High",
                 "summary": "Penipuan mengatasnamakan instansi pemerintah untuk menekan korban dengan ancaman atau denda palsu.",
@@ -169,23 +169,23 @@ def build_sample_analysis(scan_type: str, content: str) -> dict:
     findings = []
 
     if not text:
-        findings.append("No input provided. This is an empty sample preview.")
+        findings.append("Tidak ada input yang diberikan. Ini adalah pratinjau sampel kosong.")
     else:
-        findings.append("Input received for preview display (not analyzed by detection engine).")
+        findings.append("Input diterima untuk ditampilkan di pratinjau (belum dianalisis oleh Detection Engine).")
 
     # Simple preview heuristics ONLY for UI variation; explicitly not detection.
     if any(k in lowered for k in ["otp", "password", "pin", "urgent", "segera", "blokir"]):
         score += 35
-        findings.append("Sample indicator: urgency/credential-related keywords detected in text.")
+        findings.append("Indikator sampel: kata kunci terkait urgensi/kredensial terdeteksi dalam teks.")
     if any(k in lowered for k in ["http://", "https://", "bit.ly", ".demo", "login"]):
         score += 25
-        findings.append("Sample indicator: URL-like pattern present.")
+        findings.append("Indikator sampel: pola seperti URL terdeteksi.")
     if scan_type == "email":
-        findings.append("Sample indicator: email channel selected; sender/header analysis is not yet implemented.")
+        findings.append("Indikator sampel: kanal email dipilih; analisis pengirim/header belum diimplementasikan.")
     if scan_type == "message":
-        findings.append("Sample indicator: message channel selected; NLP scam pattern detection is not yet implemented.")
+        findings.append("Indikator sampel: kanal pesan dipilih; deteksi pola scam berbasis NLP belum diimplementasikan.")
     if scan_type == "url":
-        findings.append("Sample indicator: URL channel selected; domain/reputation checks are not yet implemented.")
+        findings.append("Indikator sampel: kanal URL dipilih; pemeriksaan domain/reputasi belum diimplementasikan.")
 
     score = max(0, min(100, score))
     if score >= 70:
@@ -211,15 +211,15 @@ def build_sample_analysis(scan_type: str, content: str) -> dict:
         "risk_class": level_class,
         "findings": findings,
         "explanation": (
-            "This is a sample analysis preview for UI demonstration only. "
-            "ScamCheck's real multi-layer detection engine has not been implemented yet, "
-            "so no actual threat verdict is being made."
+            "Ini adalah pratinjau analisis sampel hanya untuk demonstrasi UI. "
+            "Detection Engine ScamCheck belum diimplementasikan, "
+            "sehingga tidak ada keputusan ancaman nyata yang dibuat."
         ),
         "recommendations": [
-            "Do not trust this preview as a real security decision.",
-            "Verify suspicious links/messages through official channels.",
-            "Never share OTP, PIN, password, or banking credentials.",
-            "Wait for the detection engine implementation before using results operationally.",
+            "Jangan percaya pratinjau ini sebagai keputusan keamanan yang nyata.",
+            "Verifikasi link atau pesan mencurigakan melalui kanal resmi.",
+            "Jangan pernah membagikan OTP, PIN, password, atau kredensial perbankan.",
+            "Tunggu implementasi Detection Engine sebelum menggunakan hasil secara operasional.",
         ],
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "id": "SC-PREVIEW-SAMPLE",
