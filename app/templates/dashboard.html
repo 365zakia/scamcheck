@@ -3,14 +3,16 @@
 {% block page_title %}Dashboard{% endblock %}
 
 {% block content %}
+{% set risk_labels = {'Safe': 'Aman', 'Low': 'Rendah', 'Medium': 'Sedang', 'High': 'Tinggi'} %}
+{% set type_labels = {'URL': 'URL', 'url': 'URL', 'Email': 'Email', 'email': 'Email', 'Message': 'Pesan', 'message': 'Pesan'} %}
 <section class="hero card card-glow">
   <div>
-    <p class="eyebrow">Welcome to ScamCheck</p>
-    <h2>Monitor, scan, and understand digital scam risks.</h2>
-    <p class="lead">Platform preview untuk analisis URL, email, dan pesan mencurigakan dengan pendekatan multi-layer detection. Data pada halaman ini adalah <strong>sample preview</strong>, bukan hasil deteksi nyata.</p>
+    <p class="eyebrow">Selamat datang di ScamCheck</p>
+    <h2>Pantau, periksa, dan pahami risiko scam digital.</h2>
+    <p class="lead">Pratinjau platform untuk analisis URL, email, dan pesan mencurigakan dengan pendekatan deteksi berlapis. Data pada halaman ini adalah <strong>pratinjau sampel</strong>, bukan hasil deteksi nyata.</p>
     <div class="hero-actions">
-      <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Open Threat Scanner</a>
-      <a href="{{ url_for('main.history') }}" class="btn btn-ghost">View Scan History</a>
+      <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Buka Threat Scanner</a>
+      <a href="{{ url_for('main.history') }}" class="btn btn-ghost">Lihat Scan History</a>
     </div>
   </div>
   <div class="hero-panel">
@@ -21,14 +23,14 @@
       </div>
     </div>
     <div class="hero-panel-stats">
-      <div><span class="label">Mode</span><strong>UI Preview</strong></div>
-      <div><span class="label">Channels</span><strong>URL / Email / Message</strong></div>
+      <div><span class="label">Mode</span><strong>Pratinjau UI</strong></div>
+      <div><span class="label">Kanal</span><strong>URL / Email / Pesan</strong></div>
     </div>
   </div>
 </section>
 
 <div class="sample-banner">
-  <span class="sample-badge">SAMPLE DATA</span>
+  <span class="sample-badge">DATA SAMPEL</span>
   <p>{{ dashboard.sample_notice }}</p>
 </div>
 
@@ -37,31 +39,31 @@
   {% set icon_threat = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3L20 7V12c0 4.4-3.3 8.3-8 9.8-4.7-1.5-8-5.4-8-9.8V7l8-4Z"/><path d="M12 8v5M12 16h.01"/></svg>' %}
   {% set icon_safe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>' %}
   {% set icon_channel = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16v12H4z"/><path d="M4 9h16M8 15h3"/></svg>' %}
-  {% with label='Total Scans', value=dashboard.stats.total_scans, meta='All channels (sample)', accent='pink', icon=icon_scan %}{% include 'components/_stat_card.html' %}{% endwith %}
-  {% with label='Threats Detected', value=dashboard.stats.threats_detected, meta='Flagged by preview rules', accent='pink', icon=icon_threat %}{% include 'components/_stat_card.html' %}{% endwith %}
-  {% with label='Safe Scans', value=dashboard.stats.safe_scans, meta='Low/no indicator samples', accent='green', icon=icon_safe %}{% include 'components/_stat_card.html' %}{% endwith %}
-  {% with label='Active Channels', value=dashboard.stats.active_channels, meta='URL, Email, Message', accent='green', icon=icon_channel %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Total Pemindaian', value=dashboard.stats.total_scans, meta='Semua kanal (sampel)', accent='pink', icon=icon_scan %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Ancaman Terdeteksi', value=dashboard.stats.threats_detected, meta='Ditandai oleh aturan pratinjau', accent='pink', icon=icon_threat %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Pemindaian Aman', value=dashboard.stats.safe_scans, meta='Sampel tanpa/indikator rendah', accent='green', icon=icon_safe %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Kanal Aktif', value=dashboard.stats.active_channels, meta='URL, Email, Pesan', accent='green', icon=icon_channel %}{% include 'components/_stat_card.html' %}{% endwith %}
 </section>
 
 <section class="grid-2">
   <div class="card">
     <div class="card-header">
       <div>
-        <p class="eyebrow">Recent Activity</p>
-        <h3>Recent Scan Activity</h3>
+        <p class="eyebrow">Aktivitas Terbaru</p>
+        <h3>Aktivitas Pemindaian Terbaru</h3>
       </div>
-      <a href="{{ url_for('main.history') }}" class="text-link">View all</a>
+      <a href="{{ url_for('main.history') }}" class="text-link">Lihat semua</a>
     </div>
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>ID</th><th>Type</th><th>Target</th><th>Risk</th><th>Date</th></tr></thead>
+        <thead><tr><th>ID</th><th>Jenis</th><th>Target</th><th>Risiko</th><th>Tanggal</th></tr></thead>
         <tbody>
           {% for item in dashboard.recent_scans %}
           <tr>
             <td><span class="mono">{{ item.id }}</span></td>
-            <td><span class="type-chip">{{ item.type }}</span></td>
+            <td><span class="type-chip">{{ type_labels[item.type] | default(item.type) }}</span></td>
             <td class="truncate-cell" title="{{ item.target }}">{{ item.target }}</td>
-            <td><span class="risk-badge risk-{{ item.risk_level|lower }}">{{ item.risk_level }}</span></td>
+            <td><span class="risk-badge risk-{{ item.risk_level|lower }}">{{ risk_labels[item.risk_level] | default(item.risk_level) }}</span></td>
             <td class="muted">{{ item.date }}</td>
           </tr>
           {% endfor %}
@@ -73,10 +75,10 @@
   <div class="card">
     <div class="card-header">
       <div>
-        <p class="eyebrow">Threat Statistics</p>
-        <h3>Sample Threat Distribution</h3>
+        <p class="eyebrow">Statistik Ancaman</p>
+        <h3>Distribusi Ancaman Sampel</h3>
       </div>
-      <span class="sample-badge">SAMPLE</span>
+      <span class="sample-badge">SAMPEL</span>
     </div>
     <div class="threat-bars">
       {% set max_val = 14 %}
@@ -89,10 +91,10 @@
     </div>
     <div class="quick-access">
       <div>
-        <h4>Quick Access to Scanner</h4>
-        <p class="muted">Mulai pemeriksaan cepat untuk URL, email, atau pesan. Hasil saat ini masih preview UI.</p>
+        <h4>Akses Cepat ke Scanner</h4>
+        <p class="muted">Mulai pemeriksaan cepat untuk URL, email, atau pesan. Hasil saat ini masih pratinjau UI.</p>
       </div>
-      <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Scan Now</a>
+      <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Mulai Pemindaian</a>
     </div>
   </div>
 </section>

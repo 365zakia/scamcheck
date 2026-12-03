@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="ScamCheck - Web-Based Phishing and Digital Scam Detection System">
+  <meta name="description" content="ScamCheck - Sistem Deteksi Phishing dan Penipuan Digital Berbasis Web">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,12 +20,12 @@
           <span></span><span></span><span></span>
         </button>
         <div class="topbar-title">
-          <p class="eyebrow">ScamCheck Security Console</p>
+          <p class="eyebrow">Konsol Keamanan ScamCheck</p>
           <h1>{% block page_title %}Dashboard{% endblock %}</h1>
         </div>
         <div class="topbar-actions">
-          <span class="status-pill"><span class="dot dot-green"></span>UI Preview Mode</span>
-          <a class="btn btn-primary btn-sm" href="{{ url_for('main.scanner') }}">Quick Scan</a>
+          <span class="status-pill"><span class="dot dot-green"></span>Mode Pratinjau UI</span>
+          <a class="btn btn-primary btn-sm" href="{{ url_for('main.scanner') }}">Pemindaian Cepat</a>
         </div>
       </header>
 
@@ -34,8 +34,8 @@
       </main>
 
       <footer class="footer">
-        <p>ScamCheck &copy; 2026 &middot; Web-Based Phishing and Digital Scam Detection System</p>
-        <p class="footer-note">AI hanya pendukung penjelasan/rekomendasi. Detection engine belum diimplementasikan.</p>
+        <p>ScamCheck &copy; 2026 &middot; Sistem Deteksi Phishing dan Penipuan Digital Berbasis Web</p>
+        <p class="footer-note">AI hanya pendukung penjelasan dan rekomendasi. Detection Engine belum diimplementasikan.</p>
       </footer>
     </div>
   </div>

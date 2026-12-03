@@ -1,15 +1,16 @@
 {% extends 'base.html' %}
-{% block title %}Scam Intelligence - {{ app_name }}{% endblock %}
-{% block page_title %}Scam Intelligence{% endblock %}
+{% block title %}Intelijen Scam - {{ app_name }}{% endblock %}
+{% block page_title %}Intelijen Scam{% endblock %}
 
 {% block content %}
+{% set risk_labels = {'Safe': 'Aman', 'Low': 'Rendah', 'Medium': 'Sedang', 'High': 'Tinggi'} %}
 <section class="page-intro card">
   <div>
-    <p class="eyebrow">Indonesian Scam Recognition</p>
+    <p class="eyebrow">Pengenalan Scam di Indonesia</p>
     <h2>Kenali pola scam digital yang umum di Indonesia</h2>
-    <p class="lead">Halaman ini berisi referensi kategori scam untuk edukasi dan awareness. Konten bersifat informatif; bukan hasil deteksi otomatis terhadap input pengguna.</p>
+    <p class="lead">Halaman ini berisi referensi kategori scam untuk edukasi dan kesadaran keamanan. Konten bersifat informatif; bukan hasil deteksi otomatis terhadap input pengguna.</p>
   </div>
-  <div class="sample-banner compact"><span class="sample-badge">REFERENCE</span><p>{{ intelligence.sample_notice }}</p></div>
+  <div class="sample-banner compact"><span class="sample-badge">REFERENSI</span><p>{{ intelligence.sample_notice }}</p></div>
 </section>
 
 <section class="intel-grid">
@@ -26,18 +27,18 @@
       </div>
       <div>
         <h3>{{ cat.name }}</h3>
-        <span class="risk-badge risk-{{ cat.risk|lower }}">{{ cat.risk }} risk pattern</span>
+        <span class="risk-badge risk-{{ cat.risk|lower }}">Pola Risiko {{ risk_labels[cat.risk] | default(cat.risk) }}</span>
       </div>
     </div>
     <p class="intel-summary">{{ cat.summary }}</p>
     <div class="intel-section">
-      <h4>Common Indicators</h4>
+      <h4>Indikator Umum</h4>
       <ul class="mini-list">
         {% for ind in cat.indicators %}<li>{{ ind }}</li>{% endfor %}
       </ul>
     </div>
     <div class="intel-section">
-      <h4>Prevention</h4>
+      <h4>Pencegahan</h4>
       <p class="muted">{{ cat.prevention }}</p>
     </div>
   </article>

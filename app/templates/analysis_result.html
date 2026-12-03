@@ -3,14 +3,16 @@
 {% block page_title %}Analysis Result{% endblock %}
 
 {% block content %}
+{% set risk_labels = {'Safe': 'Aman', 'Low': 'Rendah', 'Medium': 'Sedang', 'High': 'Tinggi'} %}
+{% set type_labels = {'URL': 'URL', 'url': 'URL', 'Email': 'Email', 'email': 'Email', 'Message': 'Pesan', 'message': 'Pesan'} %}
 <div class="sample-banner">
-  <span class="sample-badge">SAMPLE PREVIEW</span>
+  <span class="sample-badge">PRATINJAU SAMPEL</span>
   <p>{{ analysis.sample_notice }}</p>
 </div>
 
 <section class="result-grid">
   <div class="card result-score-card">
-    <p class="eyebrow">Risk Assessment (Preview)</p>
+    <p class="eyebrow">Penilaian Risiko (Pratinjau)</p>
     <div class="score-wrap">
       <div class="score-ring risk-{{ analysis.risk_class }}">
         <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -23,28 +25,28 @@
         </div>
       </div>
       <div class="score-meta">
-        <span class="risk-badge risk-{{ analysis.risk_level|lower }} large">{{ analysis.risk_level }} Risk</span>
-        <p class="muted">Scan type: <strong>{{ analysis.scan_type|upper }}</strong></p>
-        <p class="muted">Generated: {{ analysis.generated_at }}</p>
-        <p class="muted">Result ID: <span class="mono">{{ analysis.id }}</span></p>
+        <span class="risk-badge risk-{{ analysis.risk_level|lower }} large">Risiko {{ risk_labels[analysis.risk_level] | default(analysis.risk_level) }}</span>
+        <p class="muted">Jenis pemindaian: <strong>{{ type_labels[analysis.scan_type] | default(analysis.scan_type|upper) }}</strong></p>
+        <p class="muted">Dibuat: {{ analysis.generated_at }}</p>
+        <p class="muted">ID Hasil: <span class="mono">{{ analysis.id }}</span></p>
       </div>
     </div>
     <div class="notice-box warning">
-      <strong>Not a real detection result</strong>
-      <p>Skor dan indikator di bawah ini hanya simulasi tampilan UI. Detection engine ScamCheck belum diimplementasikan.</p>
+      <strong>Bukan hasil deteksi nyata</strong>
+      <p>Skor dan indikator di bawah ini hanya simulasi tampilan UI. Detection Engine ScamCheck belum diimplementasikan.</p>
     </div>
   </div>
 
   <div class="card">
     <div class="card-header">
-      <div><p class="eyebrow">Scanned Input</p><h3>Input Preview</h3></div>
-      <span class="type-chip">{{ analysis.scan_type|upper }}</span>
+      <div><p class="eyebrow">Input yang Dipindai</p><h3>Pratinjau Input</h3></div>
+      <span class="type-chip">{{ type_labels[analysis.scan_type] | default(analysis.scan_type|upper) }}</span>
     </div>
     <div class="input-preview">
       {% if analysis.content %}
         <pre>{{ analysis.content }}</pre>
       {% else %}
-        <p class="muted">Tidak ada input. Halaman ini menampilkan preview default agar navigasi tetap berfungsi.</p>
+        <p class="muted">Tidak ada input. Halaman ini menampilkan pratinjau default agar navigasi tetap berfungsi.</p>
       {% endif %}
     </div>
   </div>
@@ -52,7 +54,7 @@
 
 <section class="grid-2">
   <div class="card">
-    <div class="card-header"><div><p class="eyebrow">Findings</p><h3>Detected Indicators (Sample)</h3></div></div>
+    <div class="card-header"><div><p class="eyebrow">Temuan</p><h3>Indikator Terdeteksi (Sampel)</h3></div></div>
     <ul class="finding-list">
       {% for finding in analysis.findings %}
       <li>
@@ -66,10 +68,10 @@
   </div>
 
   <div class="card">
-    <div class="card-header"><div><p class="eyebrow">Explanation</p><h3>Analysis Explanation</h3></div></div>
+    <div class="card-header"><div><p class="eyebrow">Penjelasan</p><h3>Penjelasan Analisis</h3></div></div>
     <p class="explanation-text">{{ analysis.explanation }}</p>
     <div class="divider"></div>
-    <div class="card-header"><div><p class="eyebrow">Recommendations</p><h3>Security Recommendations</h3></div></div>
+    <div class="card-header"><div><p class="eyebrow">Rekomendasi</p><h3>Rekomendasi Keamanan</h3></div></div>
     <ul class="recommendation-list">
       {% for rec in analysis.recommendations %}
       <li><span class="rec-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span><span>{{ rec }}</span></li>
@@ -79,7 +81,7 @@
 </section>
 
 <div class="actions-row">
-  <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Scan Another Input</a>
-  <a href="{{ url_for('main.history') }}" class="btn btn-ghost">Go to Scan History</a>
+  <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Periksa Input Lain</a>
+  <a href="{{ url_for('main.history') }}" class="btn btn-ghost">Ke Scan History</a>
 </div>
 {% endblock %}
