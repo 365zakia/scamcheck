@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Threat Scanner - {{ app_name }}{% endblock %}
+{% block page_title %}Threat Scanner{% endblock %}
+
+{% block content %}
+<section class="page-intro card">
+  <div>
+    <p class="eyebrow">Multi-Channel Scanner</p>
+    <h2>Scan suspicious URLs, emails, and messages</h2>
+    <p class="lead">Pilih jenis input, masukkan konten yang ingin diperiksa, lalu jalankan scan. <strong>Penting:</strong> endpoint saat ini menghasilkan <strong>sample preview</strong> untuk demonstrasi UI; detection engine belum diimplementasikan.</p>
+  </div>
+  <div class="sample-banner compact">
+    <span class="sample-badge">PREVIEW MODE</span>
+    <p>Tidak ada verdict deteksi nyata.</p>
+  </div>
+</section>
+
+<section class="grid-scan">
+  <div class="card">
+    <div class="scanner-tabs" role="tablist" aria-label="Jenis scan">
+      <button class="scan-tab {% if selected_type == 'url' %}active{% endif %}" data-type="url" role="tab" aria-selected="{{ 'true' if selected_type == 'url' else 'false' }}">URL</button>
+      <button class="scan-tab {% if selected_type == 'email' %}active{% endif %}" data-type="email" role="tab" aria-selected="{{ 'true' if selected_type == 'email' else 'false' }}">Email</button>
+      <button class="scan-tab {% if selected_type == 'message' %}active{% endif %}" data-type="message" role="tab" aria-selected="{{ 'true' if selected_type == 'message' else 'false' }}">Message</button>
+    </div>
+
+    <form action="{{ url_for('main.scan') }}" method="post" class="scan-form" id="scanForm" novalidate>
+      <input type="hidden" name="scan_type" id="scanTypeInput" value="{{ selected_type }}">
+
+      <div class="scan-panel {% if selected_type == 'url' %}active{% endif %}" data-panel="url">
+        <label class="field-label" for="urlInput">URL to Scan</label>
+        <input class="field-input" id="urlInput" name="url_input" type="text" inputmode="url" placeholder="https://example.com/login" autocomplete="off" maxlength="2000">
+        <p class="field-hint">Masukkan URL lengkap. Jangan masukkan credential pada URL.</p>
+      </div>
+
+      <div class="scan-panel {% if selected_type == 'email' %}active{% endif %}" data-panel="email">
+        <label class="field-label" for="emailInput">Email Content / Header Snippet</label>
+        <textarea class="field-input field-textarea" id="emailInput" name="email_input" rows="8" placeholder="Paste suspicious email content here (no passwords/OTP)..." maxlength="5000"></textarea>
+        <p class="field-hint">Tempel isi email yang mencurigakan. Jangan sertakan password, OTP, atau data sensitif.</p>
+      </div>
+
+      <div class="scan-panel {% if selected_type == 'message' %}active{% endif %}" data-panel="message">
+        <label class="field-label" for="messageInput">Suspicious Message</label>
+        <textarea class="field-input field-textarea" id="messageInput" name="message_input" rows="8" placeholder="Paste suspicious SMS/WhatsApp/chat message..." maxlength="5000"></textarea>
+        <p class="field-hint">Tempel pesan mencurigakan untuk preview UI. Analisis nyata belum aktif.</p>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="scanSubmitBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18"><circle cx="11" cy="11" r="6.5"/><path d="M16 16L21 21"/></svg>
+          Scan Now (Preview)
+        </button>
+        <p class="muted small">Input diperlakukan sebagai teks tidak tepercaya dan di-escape saat ditampilkan.</p>
+      </div>
+    </form>
+  </div>
+
+  <div class="card info-card">
+    <p class="eyebrow">Scanner Information</p>
+    <h3>How ScamCheck Scanner Works</h3>
+    <div class="info-list">
+      <div class="info-item"><span class="info-dot pink"></span><div><strong>Multi-Channel Input</strong><p>Scanner menerima URL, email, dan pesan untuk mendukung berbagai vektor phishing/scam.</p></div></div>
+      <div class="info-item"><span class="info-dot green"></span><div><strong>Planned Multi-Layer Analysis</strong><p>Rencana: rule-based checks, pattern matching, domain/content indicators, dan risk scoring.</p></div></div>
+      <div class="info-item"><span class="info-dot pink"></span><div><strong>Explainable Output</strong><p>Hasil akan menampilkan skor risiko, indikator, penjelasan, dan rekomendasi keamanan.</p></div></div>
+      <div class="info-item"><span class="info-dot green"></span><div><strong>AI as Support</strong><p>AI nantinya hanya membantu menjelaskan hasil dan memberi rekomendasi, bukan mesin deteksi utama.</p></div></div>
+    </div>
+    <div class="notice-box">
+      <strong>Security note</strong>
+      <p>Jangan memasukkan password, OTP, PIN, atau credential sensitif ke dalam form scanner.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

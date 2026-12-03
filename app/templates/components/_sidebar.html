@@ -1,0 +1,60 @@
+<aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+  <div class="sidebar-brand">
+    <a href="{{ url_for('main.dashboard') }}" class="brand-link">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="2" y="2" width="30" height="30" rx="10" fill="#202020" stroke="url(#g1)" stroke-width="2"/>
+          <path d="M17 8L24 11V16.2C24 20.5 21.1 24.4 17 25.8C12.9 24.4 10 20.5 10 16.2V11L17 8Z" stroke="#65D99A" stroke-width="1.8" fill="rgba(101,217,154,0.08)"/>
+          <path d="M14.5 17L16.3 18.8L19.8 15.2" stroke="#F078AC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs><linearGradient id="g1" x1="2" y1="2" x2="32" y2="32"><stop stop-color="#F078AC"/><stop offset="1" stop-color="#65D99A"/></linearGradient></defs>
+        </svg>
+      </div>
+      <div>
+        <span class="brand-name">ScamCheck</span>
+        <span class="brand-sub">Threat Intelligence</span>
+      </div>
+    </a>
+  </div>
+
+  <nav class="sidebar-nav">
+    <p class="nav-section">Main</p>
+    <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('main.dashboard') }}">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>
+      <span>Dashboard</span>
+    </a>
+    <a class="nav-link {% if active_page == 'scanner' %}active{% endif %}" href="{{ url_for('main.scanner') }}">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="M16 16L21 21"/><path d="M11 8V14M8 11H14"/></svg></span>
+      <span>Threat Scanner</span>
+    </a>
+    <a class="nav-link {% if active_page == 'intelligence' %}active{% endif %}" href="{{ url_for('main.intelligence') }}">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3L20 7V12C20 16.4 16.7 20.3 12 21.8C7.3 20.3 4 16.4 4 12V7L12 3Z"/><path d="M9 12L11 14L15 10"/></svg></span>
+      <span>Scam Intelligence</span>
+    </a>
+
+    <p class="nav-section">Records</p>
+    <a class="nav-link {% if active_page == 'history' %}active{% endif %}" href="{{ url_for('main.history') }}">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12L15 14.5"/></svg></span>
+      <span>Scan History</span>
+    </a>
+    <a class="nav-link {% if active_page == 'reports' %}active{% endif %}" href="{{ url_for('main.reports') }}">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3.75H14L18.25 8V20.25H7V3.75Z"/><path d="M14 3.75V8H18.25"/><path d="M9.5 12.5H15.75M9.5 15.75H15.75"/></svg></span>
+      <span>Reports</span>
+    </a>
+
+    <p class="nav-section">System</p>
+    <a class="nav-link {% if active_page == 'settings' %}active{% endif %}" href="{{ url_for('main.settings') }}">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2.1-1.6-2-3.4-2.5 1a7 7 0 0 0-1.7-1l-.4-2.7h-4l-.4 2.7a7 7 0 0 0-1.7 1l-2.5-1-2 3.4L5.1 11A7 7 0 0 0 5 12c0 .34.03.67.1 1l-2.1 1.6 2 3.4 2.5-1a7 7 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7 7 0 0 0 1.7-1l2.5 1 2-3.4L18.9 13c.07-.33.1-.66.1-1Z"/></svg></span>
+      <span>Settings</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-note">
+      <span class="dot dot-pink"></span>
+      <div>
+        <strong>Sample Preview</strong>
+        <p>Detection engine belum aktif.</p>
+      </div>
+    </div>
+  </div>
+</aside>

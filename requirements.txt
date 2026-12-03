@@ -1,0 +1,12 @@
+# Core web framework
+Flask>=3.0,<4.0
+python-dotenv>=1.0,<2.0
+
+# Detection utilities (implementation added in later stages)
+tldextract>=5.1,<6.0
+RapidFuzz>=3.9,<4.0
+
+# Reporting (implementation added in later stages)
+reportlab>=4.2,<5.0
+
+# AI integration will be added in a later stage when the selected provider/SDK is finalized.

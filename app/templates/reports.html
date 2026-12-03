@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}Reports - {{ app_name }}{% endblock %}
+{% block page_title %}Reports{% endblock %}
+
+{% block content %}
+<section class="page-intro card">
+  <div>
+    <p class="eyebrow">Security Reports</p>
+    <h2>Ringkasan hasil pemindaian dan statistik ancaman</h2>
+    <p class="lead">Area laporan ini menampilkan ringkasan berbasis sample data. Export PDF tersedia untuk preview format laporan, bukan hasil deteksi nyata.</p>
+  </div>
+  <div class="sample-banner compact"><span class="sample-badge">SAMPLE REPORT</span><p>{{ dashboard.sample_notice }}</p></div>
+</section>
+
+<section class="stats-grid">
+  {% set icon_scan = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7V5h2M18 5h2v2M20 17v2h-2M6 19H4v-2"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg>' %}
+  {% set icon_threat = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3L20 7V12c0 4.4-3.3 8.3-8 9.8-4.7-1.5-8-5.4-8-9.8V7l8-4Z"/><path d="M12 8v5M12 16h.01"/></svg>' %}
+  {% set icon_safe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>' %}
+  {% set icon_channel = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19h16M7 16V9m5 7V5m5 11v-7"/></svg>' %}
+  {% with label='Total Scans', value=dashboard.stats.total_scans, meta='Sample period', accent='pink', icon=icon_scan %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Threats Detected', value=dashboard.stats.threats_detected, meta='Sample flagged items', accent='pink', icon=icon_threat %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Safe Scans', value=dashboard.stats.safe_scans, meta='Sample safe items', accent='green', icon=icon_safe %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Detection Rate', value=((dashboard.stats.threats_detected / dashboard.stats.total_scans * 100)|round(1)) ~ '%', meta='Sample statistic', accent='green', icon=icon_channel %}{% include 'components/_stat_card.html' %}{% endwith %}
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header"><div><p class="eyebrow">Threat Statistics</p><h3>Threat Distribution (Sample)</h3></div></div>
+    <div class="threat-bars">
+      {% set max_val = 14 %}
+      {% for stat in dashboard.threat_stats %}
+      <div class="bar-row">
+        <div class="bar-label"><span>{{ stat.label }}</span><span class="muted">{{ stat.value }}</span></div>
+        <div class="bar-track"><div class="bar-fill bar-{{ stat.color }}" style="width: {{ (stat.value / max_val * 100)|round }}%"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card export-card">
+    <div class="card-header"><div><p class="eyebrow">Export</p><h3>Export Laporan PDF</h3></div></div>
+    <p class="muted">Generate PDF ringkasan sample untuk preview format laporan. File akan diberi label sample/preview dan tidak boleh digunakan sebagai asesmen ancaman nyata.</p>
+    <div class="export-preview">
+      <div class="export-file">
+        <div class="export-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3.75H14L18.25 8V20.25H7V3.75Z"/><path d="M14 3.75V8H18.25"/><path d="M9 15h6M9 12h6"/></svg></div>
+        <div><strong>scamcheck-sample-report-preview.pdf</strong><p class="muted small">Contains sample summary and recent history.</p></div>
+      </div>
+      <a href="{{ url_for('main.export_sample_report') }}" class="btn btn-primary">Export Sample PDF</a>
+    </div>
+    <div class="notice-box">
+      <strong>Implementation status</strong>
+      <p>ReportLab digunakan untuk export preview. Laporan berbasis data scan nyata akan diaktifkan setelah detection engine dan database history selesai.</p>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header"><div><p class="eyebrow">Report Preview</p><h3>Recent Scan Summary (Sample)</h3></div></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Type</th><th>Risk</th><th>Score</th><th>Date</th></tr></thead>
+      <tbody>
+        {% for item in history.items[:8] %}
+        <tr>
+          <td class="mono">{{ item.id }}</td>
+          <td><span class="type-chip">{{ item.type }}</span></td>
+          <td><span class="risk-badge risk-{{ item.risk_level|lower }}">{{ item.risk_level }}</span></td>
+          <td>{{ item.score }}/100</td>
+          <td class="muted">{{ item.date }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

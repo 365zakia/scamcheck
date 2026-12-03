@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard - {{ app_name }}{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="hero card card-glow">
+  <div>
+    <p class="eyebrow">Welcome to ScamCheck</p>
+    <h2>Monitor, scan, and understand digital scam risks.</h2>
+    <p class="lead">Platform preview untuk analisis URL, email, dan pesan mencurigakan dengan pendekatan multi-layer detection. Data pada halaman ini adalah <strong>sample preview</strong>, bukan hasil deteksi nyata.</p>
+    <div class="hero-actions">
+      <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Open Threat Scanner</a>
+      <a href="{{ url_for('main.history') }}" class="btn btn-ghost">View Scan History</a>
+    </div>
+  </div>
+  <div class="hero-panel">
+    <div class="hero-shield">
+      <div class="shield-ring"></div>
+      <div class="shield-core">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3L20 7V12C20 16.4 16.7 20.3 12 21.8C7.3 20.3 4 16.4 4 12V7L12 3Z"/><path d="M9 12L11 14L15 10"/></svg>
+      </div>
+    </div>
+    <div class="hero-panel-stats">
+      <div><span class="label">Mode</span><strong>UI Preview</strong></div>
+      <div><span class="label">Channels</span><strong>URL / Email / Message</strong></div>
+    </div>
+  </div>
+</section>
+
+<div class="sample-banner">
+  <span class="sample-badge">SAMPLE DATA</span>
+  <p>{{ dashboard.sample_notice }}</p>
+</div>
+
+<section class="stats-grid">
+  {% set icon_scan = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7V5h2M18 5h2v2M20 17v2h-2M6 19H4v-2"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg>' %}
+  {% set icon_threat = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3L20 7V12c0 4.4-3.3 8.3-8 9.8-4.7-1.5-8-5.4-8-9.8V7l8-4Z"/><path d="M12 8v5M12 16h.01"/></svg>' %}
+  {% set icon_safe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>' %}
+  {% set icon_channel = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16v12H4z"/><path d="M4 9h16M8 15h3"/></svg>' %}
+  {% with label='Total Scans', value=dashboard.stats.total_scans, meta='All channels (sample)', accent='pink', icon=icon_scan %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Threats Detected', value=dashboard.stats.threats_detected, meta='Flagged by preview rules', accent='pink', icon=icon_threat %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Safe Scans', value=dashboard.stats.safe_scans, meta='Low/no indicator samples', accent='green', icon=icon_safe %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Active Channels', value=dashboard.stats.active_channels, meta='URL, Email, Message', accent='green', icon=icon_channel %}{% include 'components/_stat_card.html' %}{% endwith %}
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <p class="eyebrow">Recent Activity</p>
+        <h3>Recent Scan Activity</h3>
+      </div>
+      <a href="{{ url_for('main.history') }}" class="text-link">View all</a>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>Type</th><th>Target</th><th>Risk</th><th>Date</th></tr></thead>
+        <tbody>
+          {% for item in dashboard.recent_scans %}
+          <tr>
+            <td><span class="mono">{{ item.id }}</span></td>
+            <td><span class="type-chip">{{ item.type }}</span></td>
+            <td class="truncate-cell" title="{{ item.target }}">{{ item.target }}</td>
+            <td><span class="risk-badge risk-{{ item.risk_level|lower }}">{{ item.risk_level }}</span></td>
+            <td class="muted">{{ item.date }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <p class="eyebrow">Threat Statistics</p>
+        <h3>Sample Threat Distribution</h3>
+      </div>
+      <span class="sample-badge">SAMPLE</span>
+    </div>
+    <div class="threat-bars">
+      {% set max_val = 14 %}
+      {% for stat in dashboard.threat_stats %}
+      <div class="bar-row">
+        <div class="bar-label"><span>{{ stat.label }}</span><span class="muted">{{ stat.value }}</span></div>
+        <div class="bar-track"><div class="bar-fill bar-{{ stat.color }}" style="width: {{ (stat.value / max_val * 100)|round }}%"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="quick-access">
+      <div>
+        <h4>Quick Access to Scanner</h4>
+        <p class="muted">Mulai pemeriksaan cepat untuk URL, email, atau pesan. Hasil saat ini masih preview UI.</p>
+      </div>
+      <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Scan Now</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

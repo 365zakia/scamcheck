@@ -1,0 +1,8 @@
+<div class="stat-card {{ accent|default('pink') }}">
+  <div class="stat-card-head">
+    <span class="stat-label">{{ label }}</span>
+    <span class="stat-icon stat-icon-{{ accent|default('pink') }}">{{ icon|safe }}</span>
+  </div>
+  <div class="stat-value">{{ value }}</div>
+  <p class="stat-meta">{{ meta }}</p>
+</div>

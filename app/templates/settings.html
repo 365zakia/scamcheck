@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Settings - {{ app_name }}{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<section class="page-intro card">
+  <div>
+    <p class="eyebrow">System Settings</p>
+    <h2>Pengaturan aplikasi dan preferensi tampilan</h2>
+    <p class="lead">Kelola informasi aplikasi, preferensi UI lokal, dan tinjau kebijakan keamanan/privasi. Pengaturan tampilan disimpan di browser (localStorage).</p>
+  </div>
+</section>
+
+<section class="settings-grid">
+  <div class="card">
+    <div class="card-header"><div><p class="eyebrow">Application Info</p><h3>Informasi Aplikasi</h3></div></div>
+    <div class="settings-list">
+      <div class="settings-row"><span class="muted">Application</span><strong>ScamCheck</strong></div>
+      <div class="settings-row"><span class="muted">Description</span><strong>Web-Based Phishing and Digital Scam Detection System</strong></div>
+      <div class="settings-row"><span class="muted">Mode</span><strong>Local Development / UI Preview</strong></div>
+      <div class="settings-row"><span class="muted">Detection Engine</span><strong>Not implemented yet</strong></div>
+      <div class="settings-row"><span class="muted">AI Role</span><strong>Explanation & recommendation support only</strong></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><div><p class="eyebrow">Display Settings</p><h3>Pengaturan Tampilan</h3></div></div>
+    <form id="settingsForm" class="settings-form">
+      <label class="setting-toggle">
+        <div><strong>Compact mode</strong><p class="muted small">Kurangi padding/kepadatan untuk layar kecil atau tampilan padat.</p></div>
+        <input type="checkbox" id="compactMode">
+      </label>
+      <label class="setting-toggle">
+        <div><strong>Reduce glow effects</strong><p class="muted small">Kurangi efek glow untuk tampilan lebih minimal.</p></div>
+        <input type="checkbox" id="reduceGlow">
+      </label>
+      <label class="setting-toggle">
+        <div><strong>Show sample data banners</strong><p class="muted small">Tampilkan pengingat bahwa data saat ini adalah sample preview.</p></div>
+        <input type="checkbox" id="showSampleBanners" checked>
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Save Preferences</button>
+        <button type="button" id="resetSettings" class="btn btn-ghost btn-sm">Reset</button>
+        <span class="muted small" id="settingsStatus" aria-live="polite"></span>
+      </div>
+    </form>
+  </div>
+
+  <div class="card settings-wide">
+    <div class="card-header"><div><p class="eyebrow">Security & Privacy</p><h3>Informasi Keamanan dan Privasi</h3></div></div>
+    <div class="privacy-grid">
+      <div class="privacy-item"><span class="info-dot pink"></span><div><strong>Input Handling</strong><p class="muted">Input pengguna diperlakukan sebagai data tidak tepercaya. Output di UI di-escape oleh template engine. Jangan memasukkan password, OTP, PIN, atau credential.</p></div></div>
+      <div class="privacy-item"><span class="info-dot green"></span><div><strong>Data Minimization</strong><p class="muted">Tahap ini tidak menyimpan hasil scan nyata ke database. Data yang tampil adalah sample preview untuk pengembangan UI.</p></div></div>
+      <div class="privacy-item"><span class="info-dot pink"></span><div><strong>AI Boundary</strong><p class="muted">AI nantinya hanya membantu menjelaskan hasil deteksi dan rekomendasi. Keputusan deteksi utama tetap berasal dari detection engine/rule-based analysis.</p></div></div>
+      <div class="privacy-item"><span class="info-dot green"></span><div><strong>Local Environment</strong><p class="muted">Jalankan secara lokal melalui Flask. Gunakan `.env` untuk konfigurasi lokal dan jangan commit kredensial asli.</p></div></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
