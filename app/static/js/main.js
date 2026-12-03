@@ -83,7 +83,7 @@
       };
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
       applySettings(next);
-      if (status) { status.textContent = 'Saved.'; setTimeout(() => status.textContent = '', 1800); }
+      if (status) { status.textContent = 'Tersimpan.'; setTimeout(() => status.textContent = '', 1800); }
     });
     $('#resetSettings')?.addEventListener('click', () => {
       localStorage.removeItem(SETTINGS_KEY);
@@ -91,7 +91,7 @@
       $('#reduceGlow').checked = defaults.reduceGlow;
       $('#showSampleBanners').checked = defaults.showSampleBanners;
       applySettings(defaults);
-      if (status) { status.textContent = 'Reset to default.'; setTimeout(() => status.textContent = '', 1800); }
+      if (status) { status.textContent = 'Dikembalikan ke pengaturan awal.'; setTimeout(() => status.textContent = '', 1800); }
     });
   }
 })();
