@@ -6,7 +6,10 @@ def create_app(config_object: str = "config.DevelopmentConfig") -> Flask:
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_object(config_object)
 
-    # Blueprints/routes will be registered in later development stages.
+    from app.database import init_db
+
+    init_db(app)
+
     from app.routes import register_routes
 
     register_routes(app)

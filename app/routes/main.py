@@ -1,16 +1,28 @@
-from flask import Blueprint, current_app, render_template, request, send_file
 from io import BytesIO
 
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
+
+from app.database import get_scan, list_scans, save_scan
+from app.detection import analyze as analyze_content
 from app.services.report_service import generate_sample_report_pdf
 from app.services.sample_data import (
-    build_sample_analysis,
     get_dashboard_data,
-    get_history_data,
     get_intelligence_data,
 )
 
 
 main_bp = Blueprint("main", __name__)
+
+HISTORY_PER_PAGE = 10
 
 
 @main_bp.app_context_processor
@@ -36,11 +48,13 @@ def scanner():
 
 @main_bp.route("/scan", methods=["POST"])
 def scan():
-    """Preview-only scan endpoint.
+    """Run the rule-based detection engine on submitted scanner content.
 
-    IMPORTANT: This does not run the real detection engine.
-    It returns sample-shaped analysis for UI demonstration.
+    All input is treated as untrusted text. The detector performs static
+    analysis only and never visits the submitted URL. Valid, assessed results
+    are saved to scan history after sensitive values are redacted.
     """
+
     scan_type = request.form.get("scan_type", "url").lower()
     if scan_type not in {"url", "email", "message"}:
         scan_type = "url"
@@ -51,18 +65,23 @@ def scan():
         "message": request.form.get("message_input", ""),
     }
     content = content_map.get(scan_type, "")
-    # Basic safety: treat all user content as untrusted text; templates escape by default.
-    content = content.strip()[:5000]
 
-    analysis = build_sample_analysis(scan_type, content)
+    analysis = analyze_content(scan_type, content)
+
+    if analysis.get("valid") and analysis.get("risk_assessed"):
+        try:
+            save_scan(analysis)
+        except Exception:  # pragma: no cover - defensive logging only
+            current_app.logger.exception("Failed to save scan history")
+
     return render_template("analysis_result.html", active_page="scanner", analysis=analysis)
 
 
 @main_bp.route("/analysis-result")
 def analysis_result():
-    # Default preview so the page is reachable and not a dead button.
-    analysis = build_sample_analysis("url", "")
-    return render_template("analysis_result.html", active_page="scanner", analysis=analysis)
+    # There is no scan to display on a direct GET. Send users back to the form
+    # instead of rendering fabricated preview data.
+    return redirect(url_for("main.scanner"))
 
 
 @main_bp.route("/intelligence")
@@ -73,34 +92,48 @@ def intelligence():
 
 @main_bp.route("/history")
 def history():
-    data = get_history_data()
-    q = request.args.get("q", "").strip().lower()
+    q = request.args.get("q", "").strip()
     type_filter = request.args.get("type", "all").lower()
     risk_filter = request.args.get("risk", "all").lower()
+    page = request.args.get("page", 1, type=int)
 
-    items = data["items"]
-    if q:
-        items = [
-            i for i in items
-            if q in i["id"].lower() or q in i["target"].lower() or q in i["type"].lower()
-        ]
-    if type_filter in {"url", "email", "message"}:
-        items = [i for i in items if i["type"].lower() == type_filter]
-    if risk_filter in {"safe", "low", "medium", "high"}:
-        items = [i for i in items if i["risk_level"].lower() == risk_filter]
+    if type_filter not in {"url", "email", "message"}:
+        type_filter = "all"
+    if risk_filter not in {"low", "medium", "high"}:
+        risk_filter = "all"
+
+    data = list_scans(
+        q=q or None,
+        scan_type=None if type_filter == "all" else type_filter,
+        risk_level=None if risk_filter == "all" else risk_filter,
+        page=page or 1,
+        per_page=HISTORY_PER_PAGE,
+    )
 
     return render_template(
         "history.html",
         active_page="history",
-        history={"sample_notice": data["sample_notice"], "items": items},
-        filters={"q": request.args.get("q", ""), "type": type_filter, "risk": risk_filter},
+        history=data,
+        filters={"q": q, "type": type_filter, "risk": risk_filter},
+    )
+
+
+@main_bp.route("/history/<scan_id>")
+def history_detail(scan_id: str):
+    analysis = get_scan(scan_id)
+    if analysis is None:
+        abort(404)
+    return render_template(
+        "analysis_result.html",
+        active_page="history",
+        analysis=analysis,
     )
 
 
 @main_bp.route("/reports")
 def reports():
     dashboard_data = get_dashboard_data()
-    history_data = get_history_data()
+    history_data = list_scans(page=1, per_page=HISTORY_PER_PAGE)
     return render_template(
         "reports.html",
         active_page="reports",
@@ -112,7 +145,7 @@ def reports():
 @main_bp.route("/reports/export/sample.pdf")
 def export_sample_report():
     dashboard_data = get_dashboard_data()
-    history_data = get_history_data()
+    history_data = list_scans(page=1, per_page=HISTORY_PER_PAGE)
     pdf_bytes = generate_sample_report_pdf(dashboard_data, history_data)
     return send_file(
         BytesIO(pdf_bytes),

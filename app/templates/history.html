@@ -3,23 +3,23 @@
 {% block page_title %}Scan History{% endblock %}
 
 {% block content %}
-{% set risk_labels = {'Safe': 'Aman', 'Low': 'Rendah', 'Medium': 'Sedang', 'High': 'Tinggi'} %}
-{% set type_labels = {'URL': 'URL', 'url': 'URL', 'Email': 'Email', 'email': 'Email', 'Message': 'Pesan', 'message': 'Pesan'} %}
-{% set status_labels = {'Flagged': 'Ditandai', 'Review': 'Ditinjau', 'Safe': 'Aman'} %}
 <section class="page-intro card">
   <div>
     <p class="eyebrow">Catatan Pemindaian</p>
     <h2>Riwayat pemindaian</h2>
-    <p class="lead">Daftar riwayat pemindaian ditampilkan untuk pratinjau UI. Data di bawah adalah <strong>data sampel</strong>, belum berasal dari database hasil deteksi nyata.</p>
+    <p class="lead">Semua pemindaian yang berhasil dinilai otomatis disimpan ke database. Riwayat tetap tersedia setelah aplikasi dimulai ulang. Password, OTP, token, dan nomor sensitif telah disamarkan sebelum disimpan.</p>
   </div>
-  <div class="sample-banner compact"><span class="sample-badge">DATA SAMPEL</span><p>{{ history.sample_notice }}</p></div>
+  <div class="sample-banner compact">
+    <span class="sample-badge">HISTORY AKTIF</span>
+    <p>{{ history.total }} pemindaian tersimpan{% if history.total %} &middot; halaman {{ history.page }} dari {{ history.pages }}{% endif %}</p>
+  </div>
 </section>
 
 <section class="card">
   <form class="filter-bar" method="get" action="{{ url_for('main.history') }}">
     <div class="field-group">
       <label class="field-label" for="q">Cari</label>
-      <input class="field-input" type="text" id="q" name="q" value="{{ filters.q }}" placeholder="Cari ID, target, atau tipe..." maxlength="100">
+      <input class="field-input" type="text" id="q" name="q" value="{{ filters.q }}" placeholder="Cari ID, isi, atau tipe..." maxlength="100">
     </div>
     <div class="field-group">
       <label class="field-label" for="type">Jenis</label>
@@ -34,7 +34,6 @@
       <label class="field-label" for="risk">Risk Level</label>
       <select class="field-input" id="risk" name="risk">
         <option value="all" {% if filters.risk == 'all' %}selected{% endif %}>Semua Level</option>
-        <option value="safe" {% if filters.risk == 'safe' %}selected{% endif %}>Aman</option>
         <option value="low" {% if filters.risk == 'low' %}selected{% endif %}>Rendah</option>
         <option value="medium" {% if filters.risk == 'medium' %}selected{% endif %}>Sedang</option>
         <option value="high" {% if filters.risk == 'high' %}selected{% endif %}>Tinggi</option>
@@ -48,23 +47,59 @@
 
   <div class="table-wrap">
     <table class="data-table" id="historyTable">
-      <thead><tr><th>ID</th><th>Jenis</th><th>Target / Pratinjau</th><th>Risiko</th><th>Skor</th><th>Tanggal</th><th>Status</th></tr></thead>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Jenis</th>
+          <th>Target / Pratinjau</th>
+          <th>Risiko</th>
+          <th>Skor</th>
+          <th>Indikator</th>
+          <th>Tanggal</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
       <tbody>
         {% for item in history['items'] %}
         <tr>
           <td><span class="mono">{{ item.id }}</span></td>
-          <td><span class="type-chip">{{ type_labels[item.type] | default(item.type) }}</span></td>
+          <td><span class="type-chip">{{ item.type }}</span></td>
           <td class="truncate-cell" title="{{ item.target }}">{{ item.target }}</td>
-          <td><span class="risk-badge risk-{{ item.risk_level|lower }}">{{ risk_labels[item.risk_level] | default(item.risk_level) }}</span></td>
+          <td><span class="risk-badge risk-{{ item.risk_class }}">{{ item.risk_label }}</span></td>
           <td><strong>{{ item.score }}</strong><span class="muted">/100</span></td>
+          <td class="muted">{{ item.finding_count }}</td>
           <td class="muted">{{ item.date }}</td>
-          <td><span class="status-text status-{{ item.status|lower }}">{{ status_labels[item.status] | default(item.status) }}</span></td>
+          <td><a class="btn btn-ghost btn-sm" href="{{ url_for('main.history_detail', scan_id=item.id) }}">Detail</a></td>
         </tr>
         {% else %}
-        <tr><td colspan="7" class="empty-state">Tidak ada data yang cocok dengan filter. Belum ada riwayat pemindaian untuk ditampilkan.</td></tr>
+        <tr>
+          <td colspan="8" class="empty-state">
+            {% if filters.q or filters.type != 'all' or filters.risk != 'all' %}
+            Tidak ada riwayat yang cocok dengan filter. Coba ubah kata kunci atau filter.
+            {% else %}
+            Belum ada riwayat pemindaian. Jalankan pemindaian dari halaman Scanner; hasil yang valid akan muncul di sini.
+            {% endif %}
+          </td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+
+  {% if history.pages > 1 %}
+  <nav class="pagination" aria-label="Navigasi halaman riwayat">
+    {% if history.has_prev %}
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.history', q=filters.q, type=filters.type, risk=filters.risk, page=history.prev_page) }}">Sebelumnya</a>
+    {% else %}
+    <span class="btn btn-ghost btn-sm disabled" aria-disabled="true">Sebelumnya</span>
+    {% endif %}
+    <span class="pagination-info">Halaman {{ history.page }} dari {{ history.pages }} &middot; {{ history.total }} hasil</span>
+    {% if history.has_next %}
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('main.history', q=filters.q, type=filters.type, risk=filters.risk, page=history.next_page) }}">Berikutnya</a>
+    {% else %}
+    <span class="btn btn-ghost btn-sm disabled" aria-disabled="true">Berikutnya</span>
+    {% endif %}
+  </nav>
+  {% endif %}
 </section>
 {% endblock %}

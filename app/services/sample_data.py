@@ -8,8 +8,9 @@ from datetime import datetime, timedelta
 
 
 SAMPLE_NOTICE = (
-    "Data sampel/pratinjau - Detection Engine belum diimplementasikan. "
-    "Jangan anggap hasil ini sebagai analisis ancaman nyata."
+    "Data sampel - halaman ini belum terhubung ke hasil scanner. Detection Engine "
+    "berbasis aturan sudah aktif di halaman Scanner. Jangan anggap data sampel ini "
+    "sebagai analisis ancaman nyata."
 )
 
 
@@ -160,6 +161,10 @@ def get_intelligence_data() -> dict:
 
 def build_sample_analysis(scan_type: str, content: str) -> dict:
     """Build a clearly-labeled sample analysis preview.
+
+    LEGACY / UNUSED: the scanner now calls ``app.detection.analyze``. This helper
+    is kept only for reference and must not be wired back into the scan route, as
+    it fabricates demo findings instead of running detection.
 
     This does NOT perform real detection. It only shapes UI preview data.
     """

@@ -179,6 +179,7 @@ img, svg { max-width: 100%; display: block; }
 .risk-low { background: rgba(101,217,154,0.08); color: #8de8b8; border: 1px solid rgba(101,217,154,0.25); }
 .risk-medium, .status-text.status-review { background: rgba(240,120,172,0.1); color: #ffb6d8; border: 1px solid rgba(240,120,172,0.35); }
 .risk-high, .status-text.status-flagged { background: rgba(240,80,120,0.15); color: #ff8fb8; border: 1px solid rgba(240,80,120,0.45); }
+.risk-badge.risk-unassessed { background: rgba(245,245,245,0.05); color: var(--muted); border: 1px solid var(--border-soft); }
 .status-text { padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; display: inline-block; }
 
 .threat-bars { display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
@@ -238,6 +239,7 @@ img, svg { max-width: 100%; display: block; }
 .score-ring.risk-safe .ring-fg, .score-ring.risk-low .ring-fg { stroke: var(--green); }
 .score-ring.risk-medium .ring-fg { stroke: var(--pink); }
 .score-ring.risk-high .ring-fg { stroke: #ff5d87; }
+.score-ring.risk-unassessed .ring-fg { stroke: #555; }
 .score-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; }
 .score-number { font-size: 2.8rem; font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
 .score-max { color: var(--muted); font-size: 0.9rem; }
@@ -250,6 +252,14 @@ img, svg { max-width: 100%; display: block; }
 .finding-icon svg { width: 22px; height: 22px; }
 .finding-icon.icon-pink { color: var(--pink); }
 .finding-icon.icon-green { color: var(--green); }
+.finding-body { min-width: 0; }
+.finding-title { display: block; color: var(--text); margin-bottom: 2px; }
+.finding-meta { margin-bottom: 4px; }
+.finding-explanation { color: #c9c9c9; line-height: 1.55; }
+.finding-evidence { margin-top: 6px; word-break: break-word; }
+.module-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.validation-notice { margin-bottom: 20px; }
+.validation-warnings { margin-top: 12px; padding-left: 18px; }
 .recommendation-list li { display: flex; gap: 10px; align-items: flex-start; color: #dcdcdc; }
 .rec-check { width: 22px; height: 22px; border-radius: 6px; background: var(--green-soft); color: var(--green); display: grid; place-items: center; flex-shrink: 0; }
 .rec-check svg { width: 14px; height: 14px; }
@@ -272,6 +282,9 @@ img, svg { max-width: 100%; display: block; }
 .field-group { min-width: 0; }
 .filter-actions { display: flex; gap: 8px; padding-bottom: 1px; }
 .empty-state { text-align: center; color: var(--muted); padding: 36px 14px !important; }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+.pagination-info { color: var(--muted); font-size: 0.85rem; }
+.btn.disabled { opacity: 0.45; pointer-events: none; }
 
 .export-card .export-preview { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; background: #181818; border: 1px solid var(--border); border-radius: 10px; margin: 16px 0; flex-wrap: wrap; }
 .export-file { display: flex; align-items: center; gap: 12px; }

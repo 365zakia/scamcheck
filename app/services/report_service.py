@@ -25,8 +25,9 @@ def generate_sample_report_pdf(dashboard_data: dict, history_data: dict) -> byte
     story.append(Paragraph("ScamCheck - Laporan Pemindaian Sampel (Pratinjau)", styles["SCHeading"]))
     story.append(Paragraph(f"Dibuat: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", styles["SCBody"]))
     story.append(Paragraph(
-        "<b>PENTING:</b> Laporan ini berisi data SAMPEL/PRATINJAU saja. "
-        "Detection Engine ScamCheck belum diimplementasikan. Jangan gunakan laporan ini sebagai asesmen ancaman nyata.",
+        "<b>PENTING:</b> Statistik ringkasan pada laporan ini memakai data SAMPEL. "
+        "Daftar riwayat pemindaian diambil dari database hasil pemindaian tersimpan. "
+        "Jangan gunakan laporan ini sebagai satu-satunya asesmen ancaman.",
         styles["SCNotice"],
     ))
 
@@ -49,7 +50,7 @@ def generate_sample_report_pdf(dashboard_data: dict, history_data: dict) -> byte
     story.append(stat_table)
     story.append(Spacer(1, 0.5 * cm))
 
-    story.append(Paragraph("Riwayat Pemindaian Terbaru (Sampel)", styles["Heading2"]))
+    story.append(Paragraph("Riwayat Pemindaian Terbaru (Tersimpan)", styles["Heading2"]))
     risk_labels = {"Safe": "Aman", "Low": "Rendah", "Medium": "Sedang", "High": "Tinggi"}
     type_labels = {"URL": "URL", "url": "URL", "Email": "Email", "email": "Email", "Message": "Pesan", "message": "Pesan"}
     rows = [["ID", "Jenis", "Risiko", "Skor", "Tanggal"]]

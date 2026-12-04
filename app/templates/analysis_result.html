@@ -3,65 +3,107 @@
 {% block page_title %}Analysis Result{% endblock %}
 
 {% block content %}
-{% set risk_labels = {'Safe': 'Aman', 'Low': 'Rendah', 'Medium': 'Sedang', 'High': 'Tinggi'} %}
-{% set type_labels = {'URL': 'URL', 'url': 'URL', 'Email': 'Email', 'email': 'Email', 'Message': 'Pesan', 'message': 'Pesan'} %}
+{% set severity_labels = {'high': 'Tinggi', 'medium': 'Sedang', 'low': 'Rendah', 'info': 'Info'} %}
 <div class="sample-banner">
-  <span class="sample-badge">PRATINJAU SAMPEL</span>
-  <p>{{ analysis.sample_notice }}</p>
+  <span class="sample-badge">{% if analysis.from_history %}RIWAYAT TERSIMPAN{% else %}HASIL INDIKATIF{% endif %}</span>
+  <p>{{ analysis.disclaimer }}</p>
 </div>
+
+{% if analysis.input_validation.errors %}
+<div class="notice-box warning validation-notice">
+  <strong>Input tidak dapat dianalisis</strong>
+  <ul class="mini-list">
+    {% for error in analysis.input_validation.errors %}
+    <li>{{ error }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 
 <section class="result-grid">
   <div class="card result-score-card">
-    <p class="eyebrow">Penilaian Risiko (Pratinjau)</p>
+    <p class="eyebrow">Penilaian Risiko</p>
     <div class="score-wrap">
-      <div class="score-ring risk-{{ analysis.risk_class }}">
+      <div class="score-ring {% if analysis.risk_assessed %}risk-{{ analysis.risk_class }}{% else %}risk-unassessed{% endif %}">
         <svg viewBox="0 0 120 120" aria-hidden="true">
           <circle cx="60" cy="60" r="52" class="ring-bg"></circle>
-          <circle cx="60" cy="60" r="52" class="ring-fg" style="--score: {{ analysis.risk_score }};"></circle>
+          <circle cx="60" cy="60" r="52" class="ring-fg" style="--score: {{ analysis.risk_score if analysis.risk_assessed else 0 }};"></circle>
         </svg>
         <div class="score-center">
-          <span class="score-number">{{ analysis.risk_score }}</span>
-          <span class="score-max">/100</span>
+          <span class="score-number">{{ analysis.risk_score if analysis.risk_assessed else '—' }}</span>
+          <span class="score-max">{% if analysis.risk_assessed %}/100{% else %}tidak dinilai{% endif %}</span>
         </div>
       </div>
       <div class="score-meta">
-        <span class="risk-badge risk-{{ analysis.risk_level|lower }} large">Risiko {{ risk_labels[analysis.risk_level] | default(analysis.risk_level) }}</span>
-        <p class="muted">Jenis pemindaian: <strong>{{ type_labels[analysis.scan_type] | default(analysis.scan_type|upper) }}</strong></p>
+        {% if analysis.risk_assessed %}
+        <span class="risk-badge risk-{{ analysis.risk_class }} large">Risiko {{ analysis.risk_label }}</span>
+        {% else %}
+        <span class="risk-badge risk-unassessed large">Tidak dinilai</span>
+        {% endif %}
+        <p class="muted">Jenis pemindaian: <strong>{{ analysis.type_label }}</strong></p>
         <p class="muted">Dibuat: {{ analysis.generated_at }}</p>
         <p class="muted">ID Hasil: <span class="mono">{{ analysis.id }}</span></p>
+        <p class="muted">Mesin: <span class="mono">{{ analysis.engine }} v{{ analysis.engine_version }}</span></p>
       </div>
     </div>
     <div class="notice-box warning">
-      <strong>Bukan hasil deteksi nyata</strong>
-      <p>Skor dan indikator di bawah ini hanya simulasi tampilan UI. Detection Engine ScamCheck belum diimplementasikan.</p>
+      <strong>Bukan kepastian penipuan</strong>
+      <p>Skor dihitung dari indikator yang ditemukan oleh aturan berbasis pola. Konten yang tidak memiliki indikator juga bukan jaminan aman. Verifikasi melalui kanal resmi sebelum mengambil keputusan.</p>
     </div>
   </div>
 
   <div class="card">
     <div class="card-header">
-      <div><p class="eyebrow">Input yang Dipindai</p><h3>Pratinjau Input</h3></div>
-      <span class="type-chip">{{ type_labels[analysis.scan_type] | default(analysis.scan_type|upper) }}</span>
+      <div><p class="eyebrow">Input yang Dipindai</p><h3>Input Tersanitasi</h3></div>
+      <span class="type-chip">{{ analysis.type_label }}</span>
     </div>
     <div class="input-preview">
       {% if analysis.content %}
         <pre>{{ analysis.content }}</pre>
       {% else %}
-        <p class="muted">Tidak ada input. Halaman ini menampilkan pratinjau default agar navigasi tetap berfungsi.</p>
+        <p class="muted">Tidak ada input yang dianalisis.</p>
       {% endif %}
     </div>
+    {% if analysis.input_validation.warnings %}
+    <ul class="mini-list muted small validation-warnings">
+      {% for warning in analysis.input_validation.warnings %}
+      <li>{{ warning }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
   </div>
 </section>
 
 <section class="grid-2">
   <div class="card">
-    <div class="card-header"><div><p class="eyebrow">Temuan</p><h3>Indikator Terdeteksi (Sampel)</h3></div></div>
+    <div class="card-header">
+      <div><p class="eyebrow">Temuan</p><h3>Indikator Terdeteksi</h3></div>
+      <span class="type-chip">{{ analysis.finding_count }} indikator</span>
+    </div>
     <ul class="finding-list">
       {% for finding in analysis.findings %}
       <li>
-        <span class="finding-icon {% if 'not' in finding.lower() or 'belum' in finding.lower() %}icon-green{% else %}icon-pink{% endif %}">
+        <span class="finding-icon {% if finding.severity in ['high', 'medium'] %}icon-pink{% else %}icon-green{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v5M12 15.5h.01"/></svg>
         </span>
-        <span>{{ finding }}</span>
+        <div class="finding-body">
+          <strong class="finding-title">{{ finding.indicator }}</strong>
+          <p class="finding-meta muted small">{{ finding.module }} &middot; Risiko {{ severity_labels[finding.severity] | default(finding.severity) }}</p>
+          <p class="finding-explanation">{{ finding.explanation }}</p>
+          {% if finding.evidence %}
+          <p class="finding-evidence muted small">Indikator: <span class="mono">{{ finding.evidence }}</span></p>
+          {% endif %}
+        </div>
+      </li>
+      {% else %}
+      <li>
+        <span class="finding-icon icon-green">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+        </span>
+        <div class="finding-body">
+          <strong class="finding-title">Tidak ada indikator risiko yang terdeteksi</strong>
+          <p class="finding-explanation">Aturan saat ini tidak menemukan indikator risiko pada input ini. Ini bukan jaminan bahwa konten aman; tetap waspada dan verifikasi melalui kanal resmi.</p>
+        </div>
       </li>
       {% endfor %}
     </ul>
@@ -70,6 +112,30 @@
   <div class="card">
     <div class="card-header"><div><p class="eyebrow">Penjelasan</p><h3>Penjelasan Analisis</h3></div></div>
     <p class="explanation-text">{{ analysis.explanation }}</p>
+
+    {% if analysis.category_scores %}
+    <div class="divider"></div>
+    <div class="card-header"><div><p class="eyebrow">Kontribusi Indikator</p><h3>Kategori Risiko</h3></div></div>
+    <div class="threat-bars">
+      {% for category in analysis.category_scores %}
+      <div class="bar-row">
+        <div class="bar-label"><span>{{ category.label }}</span><span class="muted">{{ category.score }}</span></div>
+        <div class="bar-track"><div class="bar-fill bar-{% if category.severity == 'high' %}pink{% else %}green{% endif %}" style="width: {{ (category.score / 25 * 100)|round }}%"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if analysis.module_summary %}
+    <div class="divider"></div>
+    <p class="eyebrow">Modul yang Berkontribusi</p>
+    <div class="module-chips">
+      {% for module in analysis.module_summary %}
+      <span class="type-chip">{{ module.module }} ({{ module.count }})</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <div class="divider"></div>
     <div class="card-header"><div><p class="eyebrow">Rekomendasi</p><h3>Rekomendasi Keamanan</h3></div></div>
     <ul class="recommendation-list">
@@ -81,7 +147,12 @@
 </section>
 
 <div class="actions-row">
+  {% if analysis.from_history %}
+  <a href="{{ url_for('main.history') }}" class="btn btn-primary">Kembali ke Scan History</a>
+  <a href="{{ url_for('main.scanner') }}" class="btn btn-ghost">Periksa Input Lain</a>
+  {% else %}
   <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Periksa Input Lain</a>
   <a href="{{ url_for('main.history') }}" class="btn btn-ghost">Ke Scan History</a>
+  {% endif %}
 </div>
 {% endblock %}

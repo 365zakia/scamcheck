@@ -1,4 +1,4 @@
-// ScamCheck UI interactions (preview mode)
+// ScamCheck UI interactions
 (function () {
   'use strict';
 

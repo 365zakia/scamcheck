@@ -51,13 +51,13 @@
     </div>
     <div class="notice-box">
       <strong>Status Implementasi</strong>
-      <p>ReportLab digunakan untuk ekspor pratinjau. Laporan berbasis data pemindaian nyata akan diaktifkan setelah Detection Engine dan riwayat database selesai.</p>
+      <p>Detection Engine berbasis aturan sudah aktif pada halaman scanner dan riwayat pemindaian nyata kini tersimpan di database. Statistik ringkasan pada laporan PDF masih memakai data sampel.</p>
     </div>
   </div>
 </section>
 
 <section class="card">
-  <div class="card-header"><div><p class="eyebrow">Pratinjau Laporan</p><h3>Ringkasan Pemindaian Terbaru (Sampel)</h3></div></div>
+  <div class="card-header"><div><p class="eyebrow">Pratinjau Laporan</p><h3>Ringkasan Pemindaian Terbaru (Tersimpan)</h3></div></div>
   <div class="table-wrap">
     <table class="data-table">
       <thead><tr><th>ID</th><th>Jenis</th><th>Risiko</th><th>Skor</th><th>Tanggal</th></tr></thead>
@@ -70,6 +70,8 @@
           <td>{{ item.score }}/100</td>
           <td class="muted">{{ item.date }}</td>
         </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-state">Belum ada riwayat pemindaian tersimpan.</td></tr>
         {% endfor %}
       </tbody>
     </table>

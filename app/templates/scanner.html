@@ -7,11 +7,11 @@
   <div>
     <p class="eyebrow">Scanner Multi-Kanal</p>
     <h2>Periksa URL, email, dan pesan mencurigakan</h2>
-    <p class="lead">Pilih jenis input, masukkan konten yang ingin diperiksa, lalu jalankan pemindaian. <strong>Penting:</strong> endpoint saat ini menghasilkan <strong>pratinjau sampel</strong> untuk demonstrasi UI; Detection Engine belum diimplementasikan.</p>
+    <p class="lead">Pilih jenis input, masukkan konten yang ingin diperiksa, lalu jalankan pemindaian. <strong>Detection Engine berbasis aturan</strong> menganalisis pola secara statis tanpa membuka tautan. Hasil bersifat indikatif, bukan kepastian bahwa konten adalah penipuan.</p>
   </div>
   <div class="sample-banner compact">
-    <span class="sample-badge">MODE PRATINJAU</span>
-    <p>Tidak ada keputusan deteksi nyata.</p>
+    <span class="sample-badge">RULE-BASED ENGINE</span>
+    <p>Analisis statis; URL tidak dikunjungi dan tidak ada request jaringan.</p>
   </div>
 </section>
 
@@ -29,25 +29,25 @@
       <div class="scan-panel {% if selected_type == 'url' %}active{% endif %}" data-panel="url">
         <label class="field-label" for="urlInput">URL yang Akan Dianalisis</label>
         <input class="field-input" id="urlInput" name="url_input" type="text" inputmode="url" placeholder="https://example.com/login" autocomplete="off" maxlength="2000">
-        <p class="field-hint">Masukkan URL lengkap. Jangan masukkan kredensial (username/password) pada URL.</p>
+        <p class="field-hint">Masukkan URL lengkap. URL hanya dianalisis sebagai teks dan tidak akan dibuka. Jangan masukkan kredensial (username/password) pada URL.</p>
       </div>
 
       <div class="scan-panel {% if selected_type == 'email' %}active{% endif %}" data-panel="email">
         <label class="field-label" for="emailInput">Isi Email / Cuplikan Header</label>
         <textarea class="field-input field-textarea" id="emailInput" name="email_input" rows="8" placeholder="Tempel isi email mencurigakan di sini (tanpa password/OTP)..." maxlength="5000"></textarea>
-        <p class="field-hint">Tempel isi email yang mencurigakan. Jangan sertakan password, OTP, atau data sensitif.</p>
+        <p class="field-hint">Tempel isi email dan/atau header (From, Reply-To, Subject) bila ada. Jangan sertakan password, OTP, atau data sensitif.</p>
       </div>
 
       <div class="scan-panel {% if selected_type == 'message' %}active{% endif %}" data-panel="message">
         <label class="field-label" for="messageInput">Pesan Mencurigakan</label>
         <textarea class="field-input field-textarea" id="messageInput" name="message_input" rows="8" placeholder="Tempel pesan SMS/WhatsApp/obrolan yang mencurigakan..." maxlength="5000"></textarea>
-        <p class="field-hint">Tempel pesan mencurigakan untuk pratinjau UI. Analisis nyata belum aktif.</p>
+        <p class="field-hint">Tempel pesan SMS/WhatsApp/obrolan. Pesan dianalisis dengan aturan kata kunci kontekstual, social engineering, dan pola scam Indonesia.</p>
       </div>
 
       <div class="form-actions">
         <button type="submit" class="btn btn-primary" id="scanSubmitBtn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18"><circle cx="11" cy="11" r="6.5"/><path d="M16 16L21 21"/></svg>
-          Mulai Pemindaian (Pratinjau)
+          Mulai Pemindaian
         </button>
         <p class="muted small">Input diperlakukan sebagai teks tidak tepercaya dan di-escape saat ditampilkan.</p>
       </div>
@@ -59,8 +59,8 @@
     <h3>Cara Kerja ScamCheck Scanner</h3>
     <div class="info-list">
       <div class="info-item"><span class="info-dot pink"></span><div><strong>Input Multi-Kanal</strong><p>Scanner menerima URL, email, dan pesan untuk mendukung berbagai vektor phishing/scam.</p></div></div>
-      <div class="info-item"><span class="info-dot green"></span><div><strong>Analisis Berlapis yang Direncanakan</strong><p>Rencana: pemeriksaan berbasis aturan, pencocokan pola, indikator domain/konten, dan perhitungan Risk Score.</p></div></div>
-      <div class="info-item"><span class="info-dot pink"></span><div><strong>Output yang Dapat Dijelaskan</strong><p>Hasil akan menampilkan Risk Score, indikator, penjelasan, dan rekomendasi keamanan.</p></div></div>
+      <div class="info-item"><span class="info-dot green"></span><div><strong>Analisis Berlapis Berbasis Aturan</strong><p>Modul URL, email, pesan, keyword kontekstual, social engineering, pola Indonesia, dan risk scoring dijalankan sesuai jenis input.</p></div></div>
+      <div class="info-item"><span class="info-dot pink"></span><div><strong>Output yang Dapat Dijelaskan</strong><p>Hasil menampilkan Risk Score, indikator, penjelasan per temuan, kategori risiko, dan rekomendasi keamanan.</p></div></div>
       <div class="info-item"><span class="info-dot green"></span><div><strong>AI sebagai Pendukung</strong><p>AI nantinya hanya membantu menjelaskan hasil dan memberi rekomendasi, bukan mesin deteksi utama.</p></div></div>
     </div>
     <div class="notice-box">
