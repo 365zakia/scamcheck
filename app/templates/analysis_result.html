@@ -3,6 +3,7 @@
 {% block page_title %}Analysis Result{% endblock %}
 
 {% block content %}
+<<<<<<< HEAD
 {% set severity_labels = {'high': 'Tinggi', 'medium': 'Sedang', 'low': 'Rendah', 'info': 'Info'} %}
 <div class="sample-banner">
   <span class="sample-badge">{% if analysis.from_history %}RIWAYAT TERSIMPAN{% else %}HASIL INDIKATIF{% endif %}</span>
@@ -50,8 +51,28 @@
       <strong>Bukan kepastian penipuan</strong>
       <p>Skor dihitung dari indikator yang ditemukan oleh aturan berbasis pola. Konten yang tidak memiliki indikator juga bukan jaminan aman. Verifikasi melalui kanal resmi sebelum mengambil keputusan.</p>
     </div>
-  </div>
+=======
+{% set severity_labels = {'Low': 'Rendah', 'Medium': 'Sedang', 'High': 'Tinggi', 'Info': 'Info'} %}
+{% set group_labels = {'syntax': 'Sintaks URL', 'network': 'Jaringan/IP', 'lexical': 'Leksikal', 'structure': 'Struktur URL', 'domain': 'Domain dan merek'} %}
+{% set type_labels = {'url': 'URL', 'email': 'Email', 'message': 'Pesan'} %}
+{% set status_class = {'completed': 'status-completed', 'invalid': 'status-invalid', 'error': 'status-error', 'unavailable': 'status-neutral'} %}
 
+{% if not analysis %}
+<section class="card empty-result">
+  <div class="empty-result-icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="6.5"/><path d="M16 16L21 21"/><path d="M11 8V14M8 11H14"/></svg>
+>>>>>>> 4af709b (feat(ui): update templates, sidebar, stylesheets, and client scripts)
+  </div>
+  <p class="eyebrow">Analysis Result</p>
+  <h2>Belum ada hasil analisis</h2>
+  <p class="lead">Jalankan Threat Scanner terlebih dahulu untuk menganalisis URL. Halaman ini tidak menampilkan data sampel atau hasil statis.</p>
+  <div class="actions-row">
+    <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Buka Threat Scanner</a>
+  </div>
+</section>
+{% else %}
+
+<<<<<<< HEAD
   <div class="card">
     <div class="card-header">
       <div><p class="eyebrow">Input yang Dipindai</p><h3>Input Tersanitasi</h3></div>
@@ -71,11 +92,29 @@
       {% endfor %}
     </ul>
     {% endif %}
+=======
+<section class="card result-header">
+  <div class="card-header">
+    <div>
+      <p class="eyebrow">Hasil Threat Scanner</p>
+      <h2>Analysis Result</h2>
+    </div>
+    <span class="status-badge {{ status_class.get(analysis.analysis_status, 'status-neutral') }}">{{ analysis.status_label }}</span>
+  </div>
+  <div class="result-meta-grid">
+    <div><span class="muted">Jenis pemindaian</span><strong>{{ type_labels.get(analysis.scan_type, analysis.scan_type|upper) }}</strong></div>
+    <div><span class="muted">Analysis Status</span><strong>{{ analysis.analysis_status }}</strong></div>
+    <div><span class="muted">Waktu analisis</span><strong>{{ analysis.generated_at }}</strong></div>
+    <div><span class="muted">ID Hasil</span><strong class="mono">{{ analysis.id }}</strong></div>
+    <div><span class="muted">Engine</span><strong class="mono">url-static v{{ analysis.engine_version }}</strong></div>
+>>>>>>> 4af709b (feat(ui): update templates, sidebar, stylesheets, and client scripts)
   </div>
 </section>
 
+{% if analysis.analysis_status in ['invalid', 'error', 'unavailable'] %}
 <section class="grid-2">
   <div class="card">
+<<<<<<< HEAD
     <div class="card-header">
       <div><p class="eyebrow">Temuan</p><h3>Indikator Terdeteksi</h3></div>
       <span class="type-chip">{{ analysis.finding_count }} indikator</span>
@@ -112,6 +151,22 @@
       </li>
       {% endfor %}
     </ul>
+=======
+    <div class="card-header"><div><p class="eyebrow">Status Analisis</p><h3>{{ analysis.status_label }}</h3></div></div>
+    <div class="notice-box warning">
+      <strong>{{ analysis.error_message or analysis.explanation }}</strong>
+      <p>ScamCheck tidak menghitung Risk Score untuk kondisi ini agar tidak memberikan kesimpulan yang menyesatkan.</p>
+    </div>
+    <div class="divider"></div>
+    <p class="eyebrow">Input yang Dipindai</p>
+    <div class="input-preview">
+      {% if analysis.content %}
+      <pre>{{ analysis.content }}</pre>
+      {% else %}
+      <p class="muted">Tidak ada input yang dapat ditampilkan.</p>
+      {% endif %}
+    </div>
+>>>>>>> 4af709b (feat(ui): update templates, sidebar, stylesheets, and client scripts)
   </div>
 
   <div class="card">
@@ -158,6 +213,7 @@
     </div>
     <ul class="recommendation-list">
       {% for rec in analysis.recommendations %}
+<<<<<<< HEAD
       <li>
         <span class="rec-check">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -166,20 +222,160 @@
         </span>
         <span>{{ rec }}</span>
       </li>
+=======
+      <li><span class="rec-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span><span>{{ rec }}</span></li>
+>>>>>>> 4af709b (feat(ui): update templates, sidebar, stylesheets, and client scripts)
       {% endfor %}
     </ul>
   </div>
 </section>
 
+{% else %}
+<section class="result-grid">
+  <div class="card result-score-card">
+    <p class="eyebrow">Penilaian Risiko</p>
+    <div class="score-wrap">
+      <div class="score-ring risk-{{ analysis.risk_class }}">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="52" class="ring-bg"></circle>
+          {% set score_style = 'style="--score: ' ~ analysis.risk_score ~ ';"' %}
+          <circle cx="60" cy="60" r="52" class="ring-fg" {{ score_style|safe }}></circle>
+        </svg>
+        <div class="score-center">
+          <span class="score-number">{{ analysis.risk_score }}</span>
+          <span class="score-max">/100</span>
+        </div>
+      </div>
+      <div class="score-meta">
+        <span class="risk-badge risk-{{ analysis.risk_level|lower }} large">Risiko {{ analysis.risk_label }}</span>
+        <p class="muted">Risk Level: <strong>{{ analysis.risk_level }}</strong></p>
+        <p class="muted">Jumlah indikator: <strong>{{ analysis.indicator_count }}</strong></p>
+        <p class="muted">Analysis Status: <strong>{{ analysis.status_label }}</strong></p>
+        {% if analysis.get('input_was_normalized') %}
+        <p class="muted small">Skema http:// ditambahkan untuk analisis karena input tidak menuliskan skema.</p>
+        {% endif %}
+      </div>
+    </div>
+    {% if analysis.indicator_count == 0 %}
+    <div class="notice-box">
+      <strong>Tidak ada indikator mencurigakan</strong>
+      <p>URL valid dan tidak ada aturan deteksi yang aktif. Ini bukan jaminan bahwa URL aman.</p>
+    </div>
+    {% else %}
+    <div class="notice-box warning">
+      <strong>Indikator ditemukan</strong>
+      <p>Skor berasal dari aturan statis. Periksa bukti dan penjelasan setiap indikator sebelum mengambil keputusan.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div><p class="eyebrow">Input yang Dipindai</p><h3>Scanned URL</h3></div>
+      <span class="type-chip">{{ type_labels.get(analysis.scan_type, analysis.scan_type|upper) }}</span>
+    </div>
+    <div class="input-preview">
+      <pre>{{ analysis.scanned_url }}</pre>
+    </div>
+    <p class="muted small input-note">URL ditampilkan dalam bentuk yang sudah dinormalisasi. Bagian userinfo/kredensial tidak ditampilkan.</p>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header"><div><p class="eyebrow">Temuan</p><h3>Indikator Terdeteksi</h3></div></div>
+    <div class="indicator-list">
+      {% for indicator in analysis.indicators %}
+      <article class="indicator-item">
+        <div class="indicator-head">
+          <div class="indicator-title">
+            <span class="severity-badge severity-{{ indicator.severity|lower }}">{{ severity_labels.get(indicator.severity, indicator.severity) }}</span>
+            <strong>{{ indicator.name }}</strong>
+          </div>
+          <span class="contribution-pill">+{{ indicator.contribution }} skor</span>
+        </div>
+        <p class="indicator-evidence"><span class="muted">Bukti:</span> <code>{{ indicator.evidence }}</code></p>
+        <p class="indicator-explanation">{{ indicator.explanation }}</p>
+        <p class="muted small">Status: {{ 'Terdeteksi' if indicator.status == 'detected' else indicator.status }} · Kelompok: {{ group_labels.get(indicator.group, indicator.group) }} · Bobot aturan: {{ indicator.weight }}{% if indicator.capped %} · Kontribusi dibatasi oleh cap kelompok{% endif %}</p>
+      </article>
+      {% else %}
+      <div class="notice-box">
+        <strong>Tidak ada indikator yang aktif</strong>
+        <p>Seluruh pemeriksaan selesai tanpa menemukan indikator. Tetap verifikasi URL melalui kanal resmi.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><div><p class="eyebrow">Penjelasan</p><h3>Penjelasan Analisis</h3></div></div>
+    <p class="explanation-text">{{ analysis.explanation }}</p>
+    <div class="divider"></div>
+    <div class="card-header"><div><p class="eyebrow">Rekomendasi</p><h3>Rekomendasi Keamanan</h3></div></div>
+    <ul class="recommendation-list">
+      {% for rec in analysis.recommendations %}
+      <li><span class="rec-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span><span>{{ rec }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header"><div><p class="eyebrow">Cakupan</p><h3>Pemeriksaan yang Dijalankan</h3></div></div>
+    <div class="checks-grid">
+      {% for check in analysis.checks %}
+      <div class="check-chip {% if check.status == 'detected' %}check-detected{% else %}check-clear{% endif %}">
+        <span>{{ check.name }}</span>
+        <strong>{{ 'Terdeteksi' if check.status == 'detected' else 'Bersih' }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><div><p class="eyebrow">Perhitungan</p><h3>Kontribusi Skor per Kelompok</h3></div></div>
+    <div class="score-breakdown">
+      {% for item in analysis.score_breakdown %}
+      {% if item.score > 0 %}
+      {% set bar_style = 'style="width: ' ~ ((item.score / item.cap * 100)|round) ~ '%"' %}
+      <div class="breakdown-row">
+        <div class="breakdown-label"><span>{{ item.label }}</span><span class="muted">{{ item.score }}/{{ item.cap }}</span></div>
+        <div class="bar-track"><div class="bar-fill bar-green" {{ bar_style|safe }}></div></div>
+      </div>
+      {% endif %}
+      {% endfor %}
+      {% if analysis.risk_score == 0 %}
+      <p class="muted">Tidak ada kontribusi skor dari kelompok mana pun.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header"><div><p class="eyebrow">Keterbatasan</p><h3>Batasan Analisis Statis</h3></div></div>
+  <ul class="limitations-list">
+    {% for limit in analysis.limitations %}
+    <li><span class="info-dot pink"></span><span>{{ limit }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 <div class="actions-row">
+<<<<<<< HEAD
   {% if analysis.from_history %}
   <a href="{{ url_for('main.history') }}" class="btn btn-primary">Kembali ke Scan History</a>
   <a href="{{ url_for('main.scanner') }}" class="btn btn-ghost">Periksa Input Lain</a>
   {% else %}
   <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Periksa Input Lain</a>
+=======
+  <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Periksa URL Lain</a>
+>>>>>>> 4af709b (feat(ui): update templates, sidebar, stylesheets, and client scripts)
   <a href="{{ url_for('main.history') }}" class="btn btn-ghost">Ke Scan History</a>
   {% endif %}
 </div>
+{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}

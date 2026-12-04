@@ -28,6 +28,7 @@
   const scanTypeInput = $('#scanTypeInput');
   tabs.forEach((tab) => {
     tab.addEventListener('click', () => {
+      if (tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
       const type = tab.dataset.type;
       tabs.forEach((t) => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
       tab.classList.add('active');
@@ -40,16 +41,103 @@
     });
   });
 
-  // Scan form validation (UI-level)
+  // Scan form validation, loading state, and double-submit prevention
   const scanForm = $('#scanForm');
+  const scanSubmitBtn = $('#scanSubmitBtn');
+  const scanError = $('#scanError');
+  const urlField = $('#urlInput');
+  let submitting = false;
+
+  function setScanError(message) {
+    if (scanError) scanError.textContent = message || '';
+  }
+
+  function validateUrlInput(value) {
+    const text = (value || '').trim();
+    if (!text) return { ok: false, message: 'URL tidak boleh kosong.' };
+    if (text.length > 2048) return { ok: false, message: 'URL melebihi batas 2048 karakter.' };
+    if (/\s/.test(text)) return { ok: false, message: 'URL tidak boleh mengandung spasi.' };
+    if (/[\u0000-\u001f\u007f]/.test(text)) return { ok: false, message: 'URL mengandung karakter kontrol yang tidak valid.' };
+
+    const scheme = text.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+    if (scheme && !/^https?:\/\//i.test(text) && !scheme[1].includes('.')) {
+      return { ok: false, message: 'Gunakan hanya skema http:// atau https://.' };
+    }
+
+    const withoutScheme = text.replace(/^(?:https?:)?\/\//i, '');
+    const authority = withoutScheme.split(/[/?#]/, 1)[0];
+    const hostPort = authority.split('@').pop();
+    let host = hostPort;
+    if (hostPort.startsWith('[')) {
+      const closingBracket = hostPort.indexOf(']');
+      host = closingBracket > 0 ? hostPort.slice(1, closingBracket) : hostPort;
+    } else {
+      host = hostPort.split(':')[0];
+    }
+    if (!host) return { ok: false, message: 'Masukkan hostname atau domain yang valid.' };
+
+    const isIpv4 = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+    const isIpv6 = host.includes(':');
+    if (!host.includes('.') && !isIpv4 && !isIpv6) {
+      return { ok: false, message: 'Masukkan domain lengkap, misalnya example.com.' };
+    }
+
+    return { ok: true, message: '' };
+  }
+
+  if (urlField) {
+    urlField.addEventListener('input', () => {
+      urlField.style.borderColor = '';
+      setScanError('');
+    });
+  }
+
   scanForm?.addEventListener('submit', (e) => {
-    const type = scanTypeInput?.value || 'url';
-    const field = $(`[data-panel="${type}"] .field-input`);
-    if (field && !field.value.trim()) {
+    if (submitting) {
       e.preventDefault();
-      field.focus();
-      field.style.borderColor = 'rgba(240,120,172,0.8)';
-      setTimeout(() => { field.style.borderColor = ''; }, 1200);
+      return;
+    }
+
+    const type = scanTypeInput?.value || 'url';
+    if (type !== 'url') {
+      e.preventDefault();
+      setScanError('Hanya pemindaian URL yang tersedia pada tahap ini.');
+      return;
+    }
+
+    const result = validateUrlInput(urlField ? urlField.value : '');
+    if (!result.ok) {
+      e.preventDefault();
+      setScanError(result.message);
+      urlField?.focus();
+      if (urlField) {
+        urlField.style.borderColor = 'rgba(240,120,172,0.8)';
+        setTimeout(() => { urlField.style.borderColor = ''; }, 1200);
+      }
+      return;
+    }
+
+    setScanError('');
+    submitting = true;
+    scanForm.setAttribute('aria-busy', 'true');
+    if (scanSubmitBtn) {
+      scanSubmitBtn.disabled = true;
+      scanSubmitBtn.classList.add('is-loading');
+      scanSubmitBtn.setAttribute('aria-busy', 'true');
+      const label = $('.btn-label', scanSubmitBtn);
+      if (label) label.textContent = 'Menganalisis...';
+    }
+  });
+
+  window.addEventListener('pageshow', () => {
+    submitting = false;
+    if (scanForm) scanForm.removeAttribute('aria-busy');
+    if (scanSubmitBtn) {
+      scanSubmitBtn.disabled = false;
+      scanSubmitBtn.classList.remove('is-loading');
+      scanSubmitBtn.removeAttribute('aria-busy');
+      const label = $('.btn-label', scanSubmitBtn);
+      if (label) label.textContent = 'Analisis URL';
     }
   });
 

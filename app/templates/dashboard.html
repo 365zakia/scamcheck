@@ -9,7 +9,7 @@
   <div>
     <p class="eyebrow">Selamat datang di ScamCheck</p>
     <h2>Pantau, periksa, dan pahami risiko scam digital.</h2>
-    <p class="lead">Pratinjau platform untuk analisis URL, email, dan pesan mencurigakan dengan pendekatan deteksi berlapis. Data pada halaman ini adalah <strong>pratinjau sampel</strong>, bukan hasil deteksi nyata.</p>
+    <p class="lead">Threat Scanner URL sudah aktif dengan analisis statis. Dashboard, history, intelligence, dan laporan pada halaman ini masih memakai <strong>data sampel</strong> sampai riwayat database diimplementasikan.</p>
     <div class="hero-actions">
       <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Buka Threat Scanner</a>
       <a href="{{ url_for('main.history') }}" class="btn btn-ghost">Lihat Scan History</a>
@@ -23,7 +23,7 @@
       </div>
     </div>
     <div class="hero-panel-stats">
-      <div><span class="label">Mode</span><strong>Pratinjau UI</strong></div>
+      <div><span class="label">Mode</span><strong>URL Engine Aktif</strong></div>
       <div><span class="label">Kanal</span><strong>URL / Email / Pesan</strong></div>
     </div>
   </div>
@@ -85,14 +85,19 @@
       {% for stat in dashboard.threat_stats %}
       <div class="bar-row">
         <div class="bar-label"><span>{{ stat.label }}</span><span class="muted">{{ stat.value }}</span></div>
-        <div class="bar-track"><div class="bar-fill bar-{{ stat.color }}" style="width: {{ (stat.value / max_val * 100)|round }}%"></div></div>
+        {% set bar_style = 'style="width: ' ~ ((stat.value / max_val * 100)|round) ~ '%"' %}
+        <div class="bar-track"><div class="bar-fill bar-{{ stat.color }}" {{ bar_style|safe }}></div></div>
       </div>
       {% endfor %}
     </div>
     <div class="quick-access">
       <div>
         <h4>Akses Cepat ke Scanner</h4>
+<<<<<<< HEAD
         <p class="muted">Mulai pemeriksaan cepat untuk URL, email, atau pesan dengan Detection Engine berbasis aturan. Statistik di halaman ini tetap memakai data sampel.</p>
+=======
+        <p class="muted">Mulai pemeriksaan URL. Hasil URL Scanner berasal dari engine statis; data dashboard dan history masih sampel.</p>
+>>>>>>> 4af709b (feat(ui): update templates, sidebar, stylesheets, and client scripts)
       </div>
       <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Mulai Pemindaian</a>
     </div>
