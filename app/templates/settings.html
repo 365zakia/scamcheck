@@ -17,15 +17,9 @@
     <div class="settings-list">
       <div class="settings-row"><span class="muted">Aplikasi</span><strong>ScamCheck</strong></div>
       <div class="settings-row"><span class="muted">Deskripsi</span><strong>Sistem Deteksi Phishing dan Penipuan Digital Berbasis Web</strong></div>
-<<<<<<< HEAD
       <div class="settings-row"><span class="muted">Mode</span><strong>Pengembangan Lokal / Detection Engine Aktif</strong></div>
       <div class="settings-row"><span class="muted">Detection Engine</span><strong>Rule-based (aktif untuk scanner)</strong></div>
-      <div class="settings-row"><span class="muted">Peran AI</span><strong>Hanya pendukung penjelasan dan rekomendasi</strong></div>
-=======
-      <div class="settings-row"><span class="muted">Mode</span><strong>Pengembangan Lokal</strong></div>
-      <div class="settings-row"><span class="muted">Detection Engine</span><strong>URL Detection Engine aktif (statis)</strong></div>
-      <div class="settings-row"><span class="muted">Peran AI</span><strong>Tidak digunakan pada tahap URL Scanner</strong></div>
->>>>>>> 4af709b (feat(ui): update templates, sidebar, stylesheets, and client scripts)
+      <div class="settings-row"><span class="muted">Peran AI</span><strong>Tidak digunakan sebagai mesin deteksi</strong></div>
     </div>
   </div>
 
@@ -41,11 +35,7 @@
         <input type="checkbox" id="reduceGlow">
       </label>
       <label class="setting-toggle">
-<<<<<<< HEAD
-        <div><strong>Tampilkan banner data sampel</strong><p class="muted small">Tampilkan pengingat bahwa dashboard, riwayat, dan laporan memakai data sampel.</p></div>
-=======
-        <div><strong>Tampilkan banner data sampel</strong><p class="muted small">Tampilkan pengingat bahwa dashboard, history, intelligence, dan laporan masih memakai data sampel.</p></div>
->>>>>>> 4af709b (feat(ui): update templates, sidebar, stylesheets, and client scripts)
+        <div><strong>Tampilkan banner data sampel</strong><p class="muted small">Tampilkan pengingat bahwa dashboard, riwayat, intelligence, dan laporan memakai data sampel.</p></div>
         <input type="checkbox" id="showSampleBanners" checked>
       </label>
       <div class="form-actions">
@@ -59,15 +49,9 @@
   <div class="card settings-wide">
     <div class="card-header"><div><p class="eyebrow">Keamanan &amp; Privasi</p><h3>Informasi Keamanan dan Privasi</h3></div></div>
     <div class="privacy-grid">
-<<<<<<< HEAD
-      <div class="privacy-item"><span class="info-dot pink"></span><div><strong>Penanganan Input</strong><p class="muted">Input pengguna diperlakukan sebagai data tidak tepercaya. Output di UI di-escape oleh template engine. Jangan memasukkan password, OTP, PIN, atau kredensial.</p></div></div>
-      <div class="privacy-item"><span class="info-dot green"></span><div><strong>Minimalisasi Data</strong><p class="muted">Analyzer berjalan secara statis dan tidak membuka URL. Hasil scanner belum disimpan ke database; dashboard, riwayat, dan laporan saat ini memakai data sampel.</p></div></div>
-      <div class="privacy-item"><span class="info-dot pink"></span><div><strong>Batasan AI</strong><p class="muted">AI nantinya hanya membantu menjelaskan hasil deteksi dan rekomendasi. Keputusan deteksi utama tetap berasal dari Detection Engine / analisis berbasis aturan.</p></div></div>
-=======
-      <div class="privacy-item"><span class="info-dot pink"></span><div><strong>Penanganan Input</strong><p class="muted">Input pengguna diperlakukan sebagai data tidak tepercaya. URL dibatasi panjangnya dan di-escape oleh template engine. Jangan memasukkan password, OTP, PIN, atau kredensial.</p></div></div>
-      <div class="privacy-item"><span class="info-dot green"></span><div><strong>Minimalisasi Data</strong><p class="muted">Hasil URL tidak disimpan ke database pada tahap ini. Dashboard, history, intelligence, dan laporan masih memakai data sampel.</p></div></div>
-      <div class="privacy-item"><span class="info-dot pink"></span><div><strong>Batasan AI</strong><p class="muted">Tidak ada integrasi AI pada tahap URL Scanner. Keputusan deteksi sepenuhnya berasal dari Detection Engine berbasis aturan statis.</p></div></div>
->>>>>>> 4af709b (feat(ui): update templates, sidebar, stylesheets, and client scripts)
+      <div class="privacy-item"><span class="info-dot pink"></span><div><strong>Penanganan Input</strong><p class="muted">Input pengguna diperlakukan sebagai data tidak tepercaya. URL dibatasi panjangnya dan output di-escape oleh template engine. Jangan memasukkan password, OTP, PIN, atau kredensial.</p></div></div>
+      <div class="privacy-item"><span class="info-dot green"></span><div><strong>Minimalisasi Data</strong><p class="muted">Analyzer statis dan tidak membuka URL. Pemindaian yang valid disimpan di database lokal dengan data sensitif disamarkan; dashboard dan intelligence memakai data sampel.</p></div></div>
+      <div class="privacy-item"><span class="info-dot pink"></span><div><strong>Batasan AI</strong><p class="muted">Tidak ada integrasi AI. Keputusan deteksi sepenuhnya berasal dari Detection Engine berbasis aturan statis; AI hanya boleh menjadi pendukung, bukan mesin deteksi.</p></div></div>
       <div class="privacy-item"><span class="info-dot green"></span><div><strong>Lingkungan Lokal</strong><p class="muted">Jalankan secara lokal melalui Flask. Gunakan `.env` untuk konfigurasi lokal dan jangan commit kredensial asli.</p></div></div>
     </div>
   </div>

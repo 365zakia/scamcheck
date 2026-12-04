@@ -2,26 +2,55 @@
 
 ScamCheck adalah **Web-Based Phishing and Digital Scam Detection System** untuk tugas akhir mata kuliah Ethical Hacking. Aplikasi ini menyediakan Threat Scanner URL berbasis aturan statis, Risk Score 0-100, dan hasil analisis yang dapat dijelaskan.
 
-> **Status:** Threat Scanner URL sudah berjalan dengan Detection Engine statis. Kanal Email dan Pesan belum tersedia. Dashboard, Scan History, Scam Intelligence, dan Reports masih memakai data sampel/pratinjau.
+> **Status:** Threat Scanner URL sudah berjalan dengan Detection Engine statis. Kanal Email dan Pesan dinonaktifkan pada UI scanner. Riwayat pemindaian (Scan History) disimpan di database lokal. Dashboard, Scam Intelligence, dan statistik ringkasan laporan masih memakai data sampel/pratinjau.
 
 ## Status Proyek
 
-<<<<<<< HEAD
-Tahap saat ini: **Detection Engine berbasis aturan sudah aktif**. Halaman `/scanner` menganalisis URL, email, dan pesan secara statis, lalu menampilkan indikator, penjelasan per temuan, kategori risiko, skor, dan rekomendasi.
+Tahap saat ini: **Detection Engine berbasis aturan sudah aktif**. Tersedia dua mesin statis yang saling melengkapi dalam `app/detection/`:
 
-Dashboard, riwayat, intelligence, dan laporan **masih memakai data sampel** dan diberi label agar tidak disalahartikan sebagai hasil deteksi nyata. Riwayat pemindaian belum disimpan ke database dan integrasi AI belum aktif.
+- **Multi-channel `analyze()`** (`app.detection.analyze`) — menganalisis URL, email, dan pesan secara statis dan menampilkan indikator, penjelasan per temuan, kategori risiko, skor, dan rekomendasi.
+- **Static URL `analyze_url()`** (`app.detection.analyze_url`) — sembilan pemeriksaan URL berbasis aturan dengan Risk Score 0-100, penanganan input tidak valid, dan kontribusi per kelompok.
+
+Pemindaian yang valid disimpan ke database SQLite lokal dengan data sensitif disamarkan (Scan History). Dashboard, Scam Intelligence, dan statistik ringkasan laporan **masih memakai data sampel** berlabel. Ekspor PDF adalah pratinjau laporan sampel. Integrasi AI belum aktif; AI bukan mesin deteksi.
+
+## Status Aktif
+
+### Sudah berjalan
+
+- Validasi dan normalisasi URL tanpa mengunjungi alamat tersebut.
+- Multi-Channel Scanner pada backend `POST /scan` untuk pesan multi-kanal dan `POST /scan` URL (analisis statis berbasis aturan). URL dirender dengan engine URL statis + riwayat; pesan dirender dengan `analyze()`. `POST /scan` kanal email ditolak 400; `app.detection.analyze("email", ...)` tetap tersedia.
+- Sembilan pemeriksaan URL statis pada engine URL: sintaks URL, IP hostname, karakter mencurigakan, kata kunci, subdomain, panjang URL, struktur menyesatkan, kemiripan domain, dan peniruan merek.
+- Risk Score 0-100 dengan klasifikasi **Low**, **Medium**, dan **High** (multi-channel) atau Low/Medium/High pada engine URL statis.
+- Pembatasan kontribusi per kelompok indikator agar indikator yang saling terkait tidak dihitung berulang.
+- Halaman **Analysis Result** yang memakai data backend nyata (tidak ada data sampel palsu).
+- Penanganan hasil Low/Medium/High, URL bersih, input tidak valid, analisis gagal, dan kanal yang belum tersedia.
+- Endpoint HTML `POST /scan` dan endpoint JSON `POST /api/scan`.
+- Penyimpanan riwayat pemindaian nyata ke database SQLite + Scan History (`/history`) dengan pencarian, filter, paginasi, dan redaksi data sensitif.
+- Pengujian otomatis dengan pytest, termasuk pengujian integrasi Flask dan larangan akses jaringan.
+
+### Masih sampel / belum tersedia
+
+- Tab Email dan Pesan pada UI scanner dinonaktifkan; `POST /scan` kanal email ditolak 400, sedangkan backend multi-kanal `analyze()` (email/pesan) tetap tersedia.
+- Dashboard, Scam Intelligence, dan statistik ringkasan Reports masih memakai data sampel berlabel; riwayat Reports memakai data tersimpan.
+- Ekspor PDF masih berupa pratinjau laporan sampel, bukan laporan per pemindaian.
+- Integrasi AI. AI tidak dipakai pada Threat Scanner dan tidak menjadi mesin deteksi.
+- Pemeriksaan reputasi domain, sertifikat TLS, atau isi halaman.
 
 ## Fitur
 
-1. **Multi-Channel Scanner** - Analisis URL, Email, dan Pesan.
+1. **Multi-Channel Scanner (backend)** - Analisis URL, email, dan pesan secara statis; UI scanner mengaktifkan URL, `/scan` email ditolak.
 2. **Rule-Based Detection** - Modul terpisah untuk URL, email, pesan, keyword kontekstual, social engineering, dan pola scam Indonesia.
 3. **Explainable Risk Scoring** - Setiap temuan memiliki indikator dan penjelasan; skor bersifat indikatif, bukan kepastian.
 4. **Indonesian Scam Recognition** - Pengenalan pola perbankan, e-wallet, pengiriman, lowongan kerja, hadiah, investasi, pinjaman, dan romance scam.
-5. **Threat History & Security Intelligence Dashboard** - Tampilan masih berbasis data sampel sampai penyimpanan hasil nyata diimplementasikan.
+5. **Scan History** - Riwayat pemindaian nyata di database SQLite; dashboard/intelligence/laporan tetap berlabel data sampel.
+6. **Static URL Analysis (engine URL)** - Sembilan lapisan pemeriksaan dengan Risk Score 0-100, bukti, penjelasan, severity, kontribusi per kelompok.
+7. **Input Safety** - Input diperlakukan sebagai teks tidak tepercaya, dibatasi panjangnya, dan di-escape saat ditampilkan.
+8. **JSON API** - Endpoint `POST /api/scan` untuk integrasi dan pengujian.
+9. **PDF Preview** - Ekspor laporan sampel/pratinjau menggunakan ReportLab.
 
 ## Detection Engine
 
-Modul berada di `app/detection/`:
+Modul berada di `app/detection/`. Sebagian besar nama modul di bawah merujuk engine multi-kanal; engine URL statis menambahkan `url_parser.py`, `scoring.py`, `checks/`, dan `brands.py`, dan tetap memakai `Finding` yang sama.
 
 - `url_analysis.py` - pemeriksaan domain, IP/internal host, lookalike brand, shortener, TLD, path sensitif, file berisiko, dan obfuscation URL.
 - `email_analysis.py` - header pengirim/Reply-To, authentication failure, ketidaksesuaian teks tautan, form password, dan lampiran berisiko.
@@ -30,7 +59,11 @@ Modul berada di `app/detection/`:
 - `social_engineering.py` - klaim otoritas, urgensi, ancaman, kerahasiaan, akses jarak jauh, dan janji berlebihan.
 - `indonesian_patterns.py` - kombinasi brand/scenario dengan permintaan kredensial, pembayaran, verifikasi, atau tautan.
 - `risk_scoring.py` - skor indikatif Low `0-19`, Medium `20-59`, High `60-100`.
-- `engine.py` - orkestrasi, deduplikasi temuan, validasi input, dan penyusunan hasil.
+- `engine.py` - orkestrasi, deduplikasi temuan, validasi input, dan penyusunan hasil; juga engine URL statis `analyze_url`.
+- `url_parser.py` - parsing, validasi, normalisasi URL (hanya `http`/`https`, batas panjang, redaksi kredensial).
+- `scoring.py` - group caps dan klasifikasi risiko untuk engine URL statis.
+- `checks/` - sembilan modul aturan deteksi URL.
+- `brands.py` - dataset merek lokal untuk peniruan merek dan kemiripan domain.
 
 Pengamanan desain:
 
@@ -40,32 +73,7 @@ Pengamanan desain:
 - Peringatan sah seperti "jangan bagikan OTP" tidak diperlakukan sebagai permintaan kredensial.
 - Skor per kategori dibatasi oleh bobot tertinggi agar aturan yang tumpang tindih tidak dihitung berkali-kali.
 
-Menjalankan unit test:
-
-```bash
-python -m unittest discover -s tests -v
-```
-=======
-### Sudah berjalan
-
-- Validasi dan normalisasi URL tanpa mengunjungi alamat tersebut.
-- Sembilan pemeriksaan statis: sintaks URL, IP hostname, karakter mencurigakan, kata kunci, subdomain, panjang URL, struktur menyesatkan, kemiripan domain, dan peniruan merek.
-- Risk Score 0-100 dengan tiga tingkat: **Low (0-29)**, **Medium (30-59)**, dan **High (60-100)**.
-- Pembatasan kontribusi per kelompok indikator agar indikator yang saling terkait tidak dihitung berulang.
-- Halaman **Analysis Result** yang seluruhnya memakai data backend nyata.
-- Penanganan hasil Low, Medium, High, URL bersih, input tidak valid, analisis gagal, dan kanal yang belum tersedia.
-- Endpoint HTML `POST /scan` dan endpoint JSON `POST /api/scan`.
-- Pengujian otomatis dengan pytest, termasuk pengujian integrasi Flask dan larangan akses jaringan.
-
-### Belum tersedia / masih sampel
-
-- Pemindaian Email dan Pesan (tab tetap tampil tetapi dinonaktifkan).
-- Penyimpanan hasil scan ke database dan riwayat scan nyata.
-- Dashboard, Scan History, Scam Intelligence, dan Reports masih memakai data sampel.
-- Integrasi AI. AI tidak dipakai pada Threat Scanner URL dan tidak menjadi mesin deteksi.
-- Pemeriksaan reputasi domain, sertifikat, atau isi halaman.
-
-## Cara Kerja Deteksi
+## Cara Kerja Deteksi (engine URL statis)
 
 1. **Parsing dan validasi lokal.** Input dibatasi 2048 karakter, dinormalisasi, dan hanya menerima URL `http://` atau `https://`. URL tanpa skema ditambahkan `http://` untuk analisis.
 2. **Sembilan pemeriksaan independen.** Setiap aturan menghasilkan nol atau lebih indikator dengan nama, status, bukti, penjelasan, severity, bobot, dan kontribusi skor.
@@ -75,21 +83,17 @@ python -m unittest discover -s tests -v
 
 Detail aturan, bobot, dan batasan ada di [`docs/detection-rules.md`](docs/detection-rules.md).
 
-## Fitur Utama
+Menjalankan unit test:
 
-1. **URL Threat Scanner** - Analisis URL statis dengan sembilan lapisan pemeriksaan.
-2. **Explainable Result** - Setiap temuan menampilkan bukti, penjelasan, severity, dan kontribusi skor.
-3. **Risk Scoring** - Skor 0-100 dengan Low/Medium/High dan rincian kontribusi per kelompok.
-4. **Input Safety** - Input diperlakukan sebagai teks tidak tepercaya, dibatasi panjangnya, dan di-escape saat ditampilkan.
-5. **JSON API** - Endpoint `POST /api/scan` untuk integrasi dan pengujian.
-6. **Indonesian Scam Context** - Kata kunci dan daftar merek mencakup konteks layanan yang umum di Indonesia.
->>>>>>> 40c3f46 (test(detection): add unit tests and document detection rules)
+```bash
+python -m pytest -q
+```
 
 ## Tech Stack
 
 - **Backend:** Python 3.12, Flask 3.x
 - **Frontend:** HTML, CSS, JavaScript
-- **Database:** SQLite (belum dipakai oleh alur scan URL)
+- **Database:** SQLite untuk riwayat pemindaian tersimpan (scan history)
 - **Detection utilities:** Python Regex, tldextract, RapidFuzz
 - **Report:** ReportLab (masih laporan sampel/pratinjau)
 - **Testing:** pytest
@@ -208,7 +212,7 @@ Suite mencakup validasi URL normal, URL tanpa skema, IPv4/IPv6, URL kosong, URL 
 - Hasil dapat mengandung **false positive** atau **false negative** dan bukan jaminan bahwa URL aman atau berbahaya.
 - Dataset merek bersifat kecil, lokal, dan harus direview manual. Dataset ini bukan basis data reputasi.
 - Domain internasional dan teknik homograph dapat menghasilkan keterbatasan deteksi.
-- URL yang sudah dianalisis tidak disimpan ke database pada tahap ini.
+- Pemindaian yang valid disimpan ke database lokal dengan data sensitif disamarkan; database tidak pernah dibaca/ditulis oleh proses analisis URL itu sendiri.
 - Jangan memasukkan password, OTP, PIN, atau kredensial sensitif ke dalam formulir scanner.
 
 ## Identitas Desain
@@ -226,54 +230,4 @@ Tema: *dark cybersecurity* dengan kombinasi **pink** dan **hijau**.
 
 ## Peran AI
 
-<<<<<<< HEAD
-```text
-ScamCheck/
-  app/
-    __init__.py
-    templates/
-    static/
-      css/
-      js/
-    routes/
-    services/
-    detection/
-    database/
-    utils/
-  instance/
-  tests/
-  docs/
-  config.py
-  run.py
-  requirements.txt
-  .env.example
-  .gitignore
-  README.md
-```
-
-## Konfigurasi Awal
-
-1. Buat virtual environment dan aktifkan.
-2. Install dependensi:
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. Salin `.env.example` menjadi `.env` dan sesuaikan nilai lokal.
-4. Jalankan aplikasi:
-
-   ```bash
-   python run.py
-   ```
-
-## Batasan Saat Ini
-
-- Detection Engine berbasis aturan dan bersifat indikatif; hasilnya bukan kepastian bahwa konten aman atau penipuan.
-- Hasil scanner belum disimpan ke database. Dashboard, riwayat, intelligence, dan laporan masih memakai data sampel berlabel.
-- Ekspor PDF masih berupa pratinjau laporan sampel, bukan laporan per pemindaian.
-- Integrasi AI untuk penjelasan/rekomendasi belum diaktifkan.
-- Deteksi bergantung pada aturan yang tersedia dan dapat melewatkan pola baru yang belum tercakup.
-=======
-AI tidak digunakan pada Threat Scanner URL. Seluruh keputusan deteksi dan skor berasal dari aturan statis yang dapat diaudit. Integrasi AI, jika ditambahkan pada tahap berikutnya, hanya boleh berperan sebagai pendukung penjelasan atau rekomendasi, bukan mesin deteksi utama.
->>>>>>> 40c3f46 (test(detection): add unit tests and document detection rules)
+AI tidak digunakan pada Threat Scanner. Seluruh keputusan deteksi dan skor berasal dari aturan statis yang dapat diaudit. Integrasi AI, jika ditambahkan pada tahap berikutnya, hanya boleh berperan sebagai pendukung penjelasan atau rekomendasi, bukan mesin deteksi utama.
