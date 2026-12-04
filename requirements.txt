@@ -2,11 +2,11 @@
 Flask>=3.0,<4.0
 python-dotenv>=1.0,<2.0
 
-# Detection utilities (implementation added in later stages)
+# Detection utilities (static and local-only)
 tldextract>=5.1,<6.0
 RapidFuzz>=3.9,<4.0
 
-# Reporting (implementation added in later stages)
+# Reporting (sample PDF preview)
 reportlab>=4.2,<5.0
 
-# AI integration will be added in a later stage when the selected provider/SDK is finalized.
+# AI integration is not used by the URL scanner; reserved for a later stage.
