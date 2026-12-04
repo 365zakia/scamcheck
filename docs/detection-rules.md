@@ -1,0 +1,321 @@
+# Aturan Deteksi dan Risk Scoring
+
+Dokumen ini menjelaskan cara kerja Threat Scanner URL ScamCheck, seluruh aturan statis, pembobotan, batas kelompok, klasifikasi risiko, serta batasan yang perlu diketahui.
+
+## 1. Ruang Lingkup
+
+Threat Scanner URL menganalisis **teks URL** secara lokal dan statis. Scanner:
+
+- tidak membuka atau mengunjungi URL;
+- tidak mengeksekusi HTML, JavaScript, atau berkas;
+- tidak mengunduh berkas;
+- tidak memanggil API reputasi, layanan pencarian, atau layanan eksternal lain;
+- tidak memeriksa sertifikat TLS atau isi halaman.
+
+`tldextract` dikonfigurasi dengan `suffix_list_urls=()` sehingga hanya memakai public suffix snapshot yang dibundel. Dataset merek juga disimpan lokal di `app/detection/brands.py`.
+
+## 2. Pipeline Analisis
+
+```text
+Input
+  -> validasi panjang, karakter kontrol, whitespace
+  -> normalisasi NFKC
+  -> parsing skema, hostname, port, path, query, fragment
+  -> validasi hostname/IP dan IDN (Punycode)
+  -> sembilan pemeriksaan independen
+  -> pengelompokan temuan dan penerapan group caps
+  -> Risk Score 0-100
+  -> Low / Medium / High
+  -> kontrak hasil untuk HTML dan JSON API
+```
+
+Input yang diterima adalah URL dengan skema `http://` atau `https://`. URL tanpa skema ditambahkan `http://` untuk analisis dan dicatat sebagai indikator `missing_scheme`. Panjang maksimum input adalah **2048 karakter**.
+
+## 3. Daftar Aturan
+
+Setiap temuan memiliki field:
+
+- `key` dan `name`: identitas aturan dan nama yang ditampilkan;
+- `group`: kelompok scoring;
+- `weight`: bobot aturan sebelum group cap;
+- `severity`: Low, Medium, atau High;
+- `evidence`: bukti konkret dari URL;
+- `explanation`: alasan indikator ini relevan;
+- `contribution`: kontribusi akhir setelah group cap;
+- `capped`: apakah kontribusi dibatasi oleh group cap;
+- `status`: `detected` pada hasil layanan.
+
+### 3.1 URL Syntax Analysis
+
+Modul: `app/detection/checks/url_syntax.py`
+
+| Key | Pemicu | Group | Weight |
+|---|---|---|---|
+| `missing_scheme` | Input tidak menuliskan `http://` atau `https://` | syntax | 4 |
+| `unusual_port` | Port bukan 80, 443, 8080, atau 8443 | syntax | 4 |
+| `trailing_dot` | Hostname diakhiri titik | syntax | 4 |
+| `unknown_suffix` | Akhiran domain tidak ada di public suffix snapshot dan host bukan IP | syntax | 4 |
+
+### 3.2 IP Address Detection
+
+Modul: `app/detection/checks/ip_address.py`
+
+| Key | Pemicu | Group | Weight |
+|---|---|---|---|
+| `ip_hostname` | Hostname adalah alamat IPv4 atau IPv6 | network | 24 |
+
+Indikator ini menunjukkan URL tidak memakai nama domain. Alamat IP juga lazim pada jaringan internal, sehingga hasil tetap harus dibaca sebagai indikator, bukan kepastian.
+
+### 3.3 Suspicious Character Detection
+
+Modul: `app/detection/checks/suspicious_chars.py`
+
+| Key | Pemicu | Group | Weight |
+|---|---|---|---|
+| `zero_width_characters` | URL mengandung karakter zero-width | lexical | 10 |
+| `punycode_hostname` | Hostname memiliki label `xn--` | lexical | 8 |
+| `mixed_scripts` | Hostname mencampur huruf Latin dengan Cyrillic atau Greek | lexical | 10 |
+| `excessive_hyphens` | Hostname memiliki minimal 3 tanda hubung | lexical | 4 |
+| `backslash_character` | URL mengandung karakter `\` | lexical | 6 |
+
+Punycode tidak otomatis berbahaya karena dipakai oleh domain internasional yang sah. Indikator ini relevan untuk mendeteksi homograph atau peniruan visual.
+
+### 3.4 Suspicious Keyword Detection
+
+Modul: `app/detection/checks/suspicious_keywords.py`
+
+Aturan memecah hostname, path, dan query menjadi token alfanumerik, lalu mencocokkan token dengan daftar kata kunci. Bobot adalah `min(12, 3 x jumlah kata kunci unik)`.
+
+Kata kunci yang dipakai:
+
+```text
+login, signin, verify, verification, secure, account, update, password,
+passwd, wallet, bonus, promo, hadiah, otp, block, suspend, confirm,
+claim, refund, gift, free, urgent, verifikasi, konfirmasi, blokir,
+menang, transfer, paket, resi, kurir, pajak, denda, admin, support
+```
+
+Group: `lexical`. Kata kunci yang sama juga lazim pada situs sah, sehingga aturan ini hanya memberi bobot ringan sampai sedang.
+
+### 3.5 Excessive Subdomain Detection
+
+Modul: `app/detection/checks/subdomains.py`
+
+Aturan menghitung jumlah label subdomain berdasarkan registrable domain.
+
+| Kondisi | Group | Weight |
+|---|---|---|
+| 3 atau 4 label subdomain | structure | 8 |
+| 5 label subdomain atau lebih | structure | 14 |
+
+Contoh: `a.b.c.example.com` memiliki tiga label subdomain (`a`, `b`, `c`). Aturan dilewati untuk hostname berupa IP.
+
+### 3.6 URL Length Analysis
+
+Modul: `app/detection/checks/url_length.py`
+
+| Panjang URL | Group | Weight |
+|---|---|---|
+| 100-149 karakter | structure | 6 |
+| 150-199 karakter | structure | 10 |
+| 200 karakter atau lebih | structure | 14 |
+
+Panjang dihitung dari input yang sudah di-trim. URL panjang juga umum pada layanan sah dan hanya merupakan indikator ringan.
+
+### 3.7 Misleading URL Structure Detection
+
+Modul: `app/detection/checks/misleading_structure.py`
+
+| Key | Pemicu | Group | Weight |
+|---|---|---|---|
+| `userinfo_in_url` | URL memiliki bagian sebelum `@` | structure | 12 |
+| `suspicious_tld` | TLD ada dalam daftar TLD yang sering disalahgunakan | structure | 6 |
+| `deep_login_path` | Path memiliki minimal 2 segmen dan memuat token login/verify/account | structure | 4 |
+| `double_extension` | Path berakhir dengan ekstensi ganda seperti `.pdf.exe` | structure | 8 |
+| `encoded_path_separators` | Path atau query memuat `%2f`, `%5c`, `%00`, `%2e%2e`, `%40`, `%3a`, atau `%09` | structure | 4 |
+| `double_slash_path` | Path mengandung `//` | structure | 4 |
+
+Daftar TLD yang dipakai:
+
+```text
+zip, mov, top, xyz, tk, gq, cf, ml, ga, work, click, link, support,
+live, rest, cam, monster, quest, buzz, icu, bar, sbs, cyou, cfd
+```
+
+Daftar ini bukan daftar TLD berbahaya. Banyak situs sah memakai TLD tersebut.
+
+### 3.8 Domain Similarity Detection
+
+Modul: `app/detection/checks/domain_similarity.py`
+
+Aturan membandingkan label registrable domain dengan label pertama setiap domain resmi di dataset merek menggunakan RapidFuzz `fuzz.ratio`.
+
+Aturan dilewati jika:
+
+- hostname adalah IP;
+- domain registrable persis sama dengan domain resmi;
+- label target persis sama dengan label resmi (kasus tersebut ditangani aturan peniruan merek).
+
+Kemiripan hanya dihitung jika:
+
+- rasio minimal 80;
+- selisih panjang label tidak melebihi `max(2, panjang label resmi // 2)`.
+
+| Rasio | Group | Weight |
+|---|---|---|
+| 92 atau lebih | domain | 15 |
+| 86-91 | domain | 10 |
+| 80-85 | domain | 6 |
+
+Contoh: `paypa1.com` dibandingkan dengan `paypal.com` menghasilkan indikator `domain_similarity` dengan bobot 6.
+
+### 3.9 Brand Impersonation Detection
+
+Modul: `app/detection/checks/brand_impersonation.py`
+
+Aturan memeriksa setiap label hostname terhadap alias merek di dataset lokal.
+
+| Kondisi | Group | Weight |
+|---|---|---|
+| Label sama persis dengan alias | domain | 30 |
+| Alias muncul sebagai token yang dipisahkan tanda hubung | domain | 20 |
+| Alias muncul sebagai substring (hanya alias minimal 5 karakter) | domain | 20 |
+
+Aturan dilewati jika domain registrable persis sama dengan domain resmi merek. Contoh:
+
+- `paypal.com` tidak ditandai;
+- `paypal.com.evil.com` ditandai karena label `paypal` muncul, tetapi registrable domain-nya `evil.com`;
+- `secure-paypal-login.example` dapat ditandai melalui token atau substring.
+
+## 4. Dataset Merek
+
+Dataset berada di `app/detection/brands.py`. Dataset ini kecil, lokal, dan bukan basis data reputasi.
+
+| Merek | Alias | Domain resmi |
+|---|---|---|
+| Bank BCA | bca, bankbca, klikbca | bca.co.id, klikbca.com |
+| Bank Mandiri | mandiri, bankmandiri | bankmandiri.co.id, mandiri.co.id |
+| Bank BRI | bri, bankbri | bri.co.id |
+| Bank BNI | bni, bankbni | bni.co.id |
+| CIMB Niaga | cimb, cimbniaga | cimbniaga.co.id |
+| PermataBank | permata, permatabank | permatabank.com |
+| GoPay | gopay | gopay.co.id |
+| OVO | ovo | ovo.id |
+| DANA | dana | dana.id |
+| ShopeePay | shopeepay | shopeepay.co.id |
+| LinkAja | linkaja | linkaja.id |
+| Tokopedia | tokopedia | tokopedia.com |
+| Shopee | shopee | shopee.co.id |
+| Bukalapak | bukalapak | bukalapak.com |
+| Lazada | lazada | lazada.co.id |
+| JNE | jne | jne.co.id |
+| J&T Express | jnt | jnt.co.id |
+| SiCepat | sicepat | sicepat.com |
+| AnterAja | anteraja | anteraja.id |
+| PayPal | paypal | paypal.com |
+| Google | google | google.com |
+| Microsoft | microsoft | microsoft.com |
+| Apple | apple | apple.com |
+| Amazon | amazon | amazon.com |
+| Facebook | facebook | facebook.com |
+| Instagram | instagram | instagram.com |
+| WhatsApp | whatsapp | whatsapp.com |
+| Netflix | netflix | netflix.com |
+| Kementerian Keuangan | kemenkeu | kemenkeu.go.id |
+| Direktorat Jenderal Pajak | pajak, djp | pajak.go.id |
+| BSSN | bssn | bssn.go.id |
+| Kominfo | kominfo | kominfo.go.id |
+
+## 5. Severity dan Group Caps
+
+Severity tiap aturan mengikuti bobotnya:
+
+| Bobot | Severity |
+|---|---|
+| 0 | Info |
+| 1-9 | Low |
+| 10-19 | Medium |
+| 20 atau lebih | High |
+
+Aturan peniruan merek selalu memakai severity High karena bobotnya 20 atau 30. Severity adalah tingkat keyakinan indikator, bukan tingkat risiko keseluruhan. Tingkat risiko keseluruhan ditentukan oleh total skor.
+
+Untuk mencegah indikator yang saling terkait dihitung berulang, bobot diterapkan per kelompok dengan batas berikut:
+
+| Group | Label UI | Cap |
+|---|---|---|
+| syntax | Sintaks URL | 6 |
+| network | Jaringan/IP | 24 |
+| lexical | Leksikal | 16 |
+| structure | Struktur URL | 24 |
+| domain | Domain dan merek | 30 |
+| **Total** |  | **100** |
+
+Dalam satu kelompok, aturan dengan bobot terbesar mendapat kapasitas lebih dulu. Jika kapasitas kelompok habis, kontribusi temuan berikutnya menjadi 0 dan ditandai `capped`. Jumlah seluruh kontribusi adalah Risk Score akhir, dengan nilai maksimum 100.
+
+Contoh: `brand_impersonation` (30) dan `domain_similarity` (15) berada di group `domain` yang memiliki cap 30. Skor kelompok tetap 30, bukan 45.
+
+## 6. Klasifikasi Risiko
+
+| Skor | Level | Label UI | Class |
+|---|---|---|---|
+| 0-29 | Low | Rendah | `low` |
+| 30-59 | Medium | Sedang | `medium` |
+| 60-100 | High | Tinggi | `high` |
+
+Batas ini berlaku sama untuk halaman HTML dan endpoint JSON. Skor di luar 0-100 akan di-clamp sebelum klasifikasi.
+
+## 7. Contoh Hasil
+
+Nilai berikut berasal dari engine saat ini dan dapat berubah jika aturan atau dataset diperbarui.
+
+| URL | Skor | Level | Indikator utama |
+|---|---|---|---|
+| `https://www.example.com/` | 0 | Low | Tidak ada |
+| `http://192.168.10.5/login/verify` | 34 | Medium | IP hostname, keyword, deep login path |
+| `https://paypal.com.evil.com/login` | 33 | Medium | Brand impersonation, keyword |
+| `https://paypa1.com/` | 6 | Low | Domain similarity |
+| `http://paypal.com.a.b.c.evil.xyz/login/verify/account/update/bonus?otp=transfer` | 66 | High | Brand impersonation, subdomain, TLD, keyword, deep path |
+
+## 8. Kontrak Hasil dan Status
+
+Service layer `app/services/scan_service.py` mengubah output engine menjadi kontrak yang stabil untuk HTML dan JSON:
+
+| `analysis_status` | Arti | HTTP |
+|---|---|---|
+| `completed` | Analisis selesai dan skor dihitung | 200 |
+| `invalid` | Input bukan URL yang didukung | 400 |
+| `unavailable` | Kanal Email/Pesan belum tersedia | 400 |
+| `error` | Kegagalan internal, tanpa skor | 500 |
+
+Pada status `invalid`, `unavailable`, dan `error`, `risk_score` bernilai `null` dan tidak ada kesimpulan risiko yang dibuat.
+
+URL yang ditampilkan pada hasil `completed` adalah URL ternormalisasi. Bagian userinfo/kredensial dihapus. Preview input yang tidak valid juga meredaksi bagian sebelum `@` agar password tidak tampil.
+
+## 9. Batasan
+
+- Analisis statis tidak dapat mengetahui isi halaman, perilaku JavaScript, sertifikat, atau reputasi server.
+- Tidak ada pemeriksaan daftar hitam/putih, WHOIS, atau umur domain.
+- Dataset merek kecil dan hanya mencakup sebagian layanan umum. Merek di luar dataset tidak dapat dideteksi melalui aturan peniruan merek.
+- Kemiripan string dapat menghasilkan false positive pada domain sah yang kebetulan mirip merek.
+- Kata kunci umum dapat menghasilkan false positive pada situs sah, sehingga bobotnya dibatasi.
+- Domain internasional dapat memakai Punycode secara sah. Deteksi homograph berbasis pencampuran aksara tidak menangkap semua variasi visual.
+- Aturan TLD hanya indikator ringan; TLD yang terdaftar tidak otomatis berbahaya.
+- Hasil bukan jaminan keamanan dan harus diverifikasi melalui kanal resmi.
+- Belum ada penyimpanan hasil scan, riwayat nyata, atau integrasi AI pada alur URL.
+
+## 10. Pengujian
+
+Jalankan seluruh suite:
+
+```bash
+python -m pytest -q
+```
+
+Pengujian mencakup:
+
+- validasi dan normalisasi URL, termasuk URL tanpa skema, port, IPv4, IPv6, IDN, trailing dot, dan userinfo;
+- penolakan input kosong, whitespace, karakter kontrol, skema tidak didukung, hostname tidak valid, dan URL terlalu panjang;
+- setiap aturan deteksi, termasuk keyword, subdomain, IP, karakter mencurigakan, struktur, kemiripan domain, dan peniruan merek;
+- group caps, batas skor 29/30/59/60, dan kontribusi yang tidak melebihi 100;
+- integrasi Flask untuk halaman scanner, empty state, Low/Medium/High, input tidak valid, kanal yang belum tersedia, kegagalan internal, escaping, redaksi kredensial, dan endpoint JSON;
+- larangan akses jaringan selama pengujian melalui fixture pytest.
