@@ -1,10 +1,21 @@
 """Detection engine orchestration.
 
-The engine chooses analysis modules by input type, deduplicates overlapping
-findings, and delegates scoring to :mod:`risk_scoring`.
+Two complementary static engines share this module; no network requests, DNS
+resolution, URL fetches, attachment downloads, or internal-address contact are
+performed by any module in this package.
 
-No module in this package performs network requests, DNS resolution, or URL
-fetches. Analysis is static and rule-based.
+* HEAD :func:`analyze` -- multi-channel ``url``/``email``/``message`` analysis
+  returning a template-ready result dictionary built on
+  :class:`~app.detection.models.Finding` and
+  :func:`~app.detection.risk_scoring.assess_risk`. Delegates scoring to
+  :mod:`app.detection.risk_scoring`.
+* incoming :func:`analyze_url` -- static URL analysis returning a scored result
+  dictionary built on :mod:`app.detection.checks` and
+  :func:`app.detection.scoring.apply_scoring`. Raises
+  :class:`~app.detection.url_parser.UrlValidationError` for unsupported input.
+
+Scoring is intentionally not duplicated: :func:`assess_risk` (HEAD) and
+:func:`apply_scoring` (incoming) are distinct and are not interchanged.
 """
 
 from __future__ import annotations
@@ -12,15 +23,28 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import uuid4
 
+from .checks import (
+    brand_impersonation,
+    domain_similarity,
+    ip_address,
+    misleading_structure,
+    subdomains,
+    suspicious_chars,
+    suspicious_keywords,
+    url_length,
+    url_syntax,
+)
 from .email_analysis import analyze_email
 from .indonesian_patterns import analyze_indonesian_patterns
 from .message_analysis import analyze_message
 from .models import Finding
 from .risk_scoring import assess_risk
+from .scoring import apply_scoring
 from .social_engineering import analyze_social_engineering
 from .suspicious_keywords import analyze_keywords
 from .text_utils import extract_urls
-from .url_analysis import analyze_url
+from .url_analysis import analyze_url as analyze_url_findings
+from .url_parser import MAX_URL_LENGTH, ParsedUrl, UrlValidationError, parse_url
 from .validators import validate_scan_input
 
 
@@ -54,6 +78,10 @@ SEVERITY_RANK = {
     "info": 0,
 }
 
+
+# ---------------------------------------------------------------------------
+# HEAD multi-channel engine
+# ---------------------------------------------------------------------------
 
 def _dedupe_findings(findings: list[Finding]) -> list[Finding]:
     by_code: dict[str, Finding] = {}
@@ -101,21 +129,21 @@ def analyze(scan_type: str, content: str) -> dict:
     if validation.valid:
         text = validation.content
         if validation.scan_type == "url":
-            findings.extend(analyze_url(text))
+            findings.extend(analyze_url_findings(text))
         elif validation.scan_type == "email":
             findings.extend(analyze_email(text))
             findings.extend(analyze_keywords(text))
             findings.extend(analyze_social_engineering(text))
             findings.extend(analyze_indonesian_patterns(text))
             for url in extract_urls(text, limit=5):
-                findings.extend(analyze_url(url))
+                findings.extend(analyze_url_findings(url))
         else:
             findings.extend(analyze_message(text))
             findings.extend(analyze_keywords(text))
             findings.extend(analyze_social_engineering(text))
             findings.extend(analyze_indonesian_patterns(text))
             for url in extract_urls(text, limit=5):
-                findings.extend(analyze_url(url))
+                findings.extend(analyze_url_findings(url))
 
     findings = _dedupe_findings(findings)
     risk = assess_risk(findings)
@@ -169,3 +197,73 @@ def analyze(scan_type: str, content: str) -> dict:
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "id": _result_id(),
     }
+
+
+# ---------------------------------------------------------------------------
+# incoming static URL engine
+# ---------------------------------------------------------------------------
+
+CHECK_MODULES = (
+    url_syntax,
+    ip_address,
+    suspicious_chars,
+    suspicious_keywords,
+    subdomains,
+    url_length,
+    misleading_structure,
+    domain_similarity,
+    brand_impersonation,
+)
+
+
+def analyze_url(raw: str) -> dict:
+    """Run every static URL check and return the scored result.
+
+    Raises :class:`UrlValidationError` for input that is not a supported URL.
+    No network request is made at any point.
+    """
+
+    parsed = parse_url(raw)
+    findings = []
+    checks = []
+
+    for module in CHECK_MODULES:
+        module_findings = module.run(parsed)
+        findings.extend(module_findings)
+        checks.append(
+            {
+                "key": module.__name__.rsplit(".", 1)[-1],
+                "name": module.NAME,
+                "status": "detected" if module_findings else "clear",
+                "count": len(module_findings),
+            }
+        )
+
+    scored = apply_scoring(findings)
+
+    return {
+        "parsed": parsed,
+        "findings": findings,
+        "checks": checks,
+        "scored": scored,
+    }
+
+
+__all__ = [
+    # HEAD
+    "ENGINE_NAME",
+    "ENGINE_VERSION",
+    "DISCLAIMER",
+    "TYPE_LABELS",
+    "LEVEL_LABELS",
+    "SEVERITY_RANK",
+    "analyze",
+    # incoming
+    "MAX_URL_LENGTH",
+    "ParsedUrl",
+    "UrlValidationError",
+    "CHECK_MODULES",
+    "analyze_url",
+    "apply_scoring",
+    "parse_url",
+]

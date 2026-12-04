@@ -1,13 +1,24 @@
 """Data structures shared by the ScamCheck detection modules.
 
-Every finding is intentionally explainable: it carries a stable code, a short
-indicator, a human-readable explanation, the module that produced it, and the
-risk category/weight used by the scoring layer.
+Every finding is intentionally explainable. Both detection engines share a
+single :class:`Finding` type; it accepts *either* construction style so the
+multi-channel engine (HEAD) and the static URL engine (incoming) can coexist
+without duplicating the class:
+
+* HEAD style: ``Finding(code=..., indicator=..., explanation=..., category=...,
+  weight=..., severity=..., module=..., evidence=..., metadata=...)``
+* incoming style: ``Finding(key=..., name=..., group=..., weight=...,
+  severity=..., evidence=..., explanation=...)``
+
+``to_dict()`` returns every field. Scoring adds ``contribution``/``capped``;
+consumers read the keys they need. Severity casing is preserved as provided
+(HEAD uses ``low``/``medium``/``high``; the URL engine uses
+``Low``/``Medium``/``High``); it is intentionally not normalised here.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 
@@ -16,34 +27,31 @@ SEVERITY_ORDER = {"info": 0, "low": 1, "medium": 2, "high": 3}
 
 @dataclass(frozen=True)
 class Finding:
-    """A single explainable detection finding."""
+    """A single explainable detection finding (shared by both engines)."""
 
-    code: str
-    indicator: str
-    explanation: str
-    category: str
+    # HEAD fields
+    code: str = ""
+    indicator: str = ""
+    explanation: str = ""
+    category: str = ""
     weight: int = 0
     severity: str = "low"
     module: str = "Detection Engine"
     evidence: str = ""
     metadata: dict[str, Any] = field(default_factory=dict)
+    # incoming fields
+    key: str = ""
+    name: str = ""
+    group: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "code": self.code,
-            "indicator": self.indicator,
-            "explanation": self.explanation,
-            "category": self.category,
-            "weight": self.weight,
-            "severity": self.severity,
-            "module": self.module,
-            "evidence": self.evidence,
-        }
+        """Return all fields; callers read only the keys they need."""
+        return asdict(self)
 
 
 @dataclass(frozen=True)
 class RiskAssessment:
-    """Aggregated risk result derived from a list of findings."""
+    """Aggregated risk result derived from a list of findings (HEAD)."""
 
     score: int
     level: str

@@ -1,7 +1,22 @@
-"""Known Indonesian brands and their official domains.
+"""Known brands and their official domains.
 
-These lists are used only for *lookalike/impersonation* checks. They are not a
-reputation database and a match alone is never treated as proof of fraud.
+Combined dataset used for *lookalike/impersonation* checks. These lists are not
+a reputation database and a match alone is never treated as proof of fraud.
+
+Two consumers share this data without duplicating entries:
+
+* HEAD style (:mod:`app.detection.url_analysis`) reads attributes:
+  ``brand.key``, ``brand.label``, ``brand.category``, ``brand.tokens``,
+  ``brand.domains``; helpers :func:`brands_in_text`,
+  :func:`brand_matches_for_host`.
+* incoming style (:mod:`app.detection.checks.brand_impersonation`,
+  :mod:`app.detection.checks.domain_similarity`) reads mapping keys:
+  ``brand["name"]``, ``brand["aliases"]``, ``brand["official_domains"]``;
+  helper :func:`official_domains`.
+
+:class:`Brand` therefore also supports ``brand[...]`` access. Brands from both
+sides are merged by ``key`` (tokens/aliases and official domains unioned) so no
+brand appears twice.
 """
 
 from __future__ import annotations
@@ -19,8 +34,25 @@ class Brand:
     tokens: tuple[str, ...]
     domains: frozenset[str]
 
+    def __getitem__(self, item: str):
+        """Support incoming ``brand[...]`` mapping-style access."""
+        aliases = {
+            "key": self.key,
+            "name": self.label,
+            "label": self.label,
+            "category": self.category,
+            "tokens": self.tokens,
+            "aliases": self.tokens,
+            "domains": self.domains,
+            "official_domains": self.domains,
+        }
+        if item in aliases:
+            return aliases[item]
+        raise KeyError(item)
 
-BRANDS = (
+
+# --- HEAD dataset (Indonesian-focused) -------------------------------------
+_HEAD_BRANDS = (
     Brand(key='bca', label='BCA', category='bank', tokens=('bca',), domains=frozenset({'bca.co.id'})),
     Brand(key='mandiri', label='Bank Mandiri', category='bank', tokens=('mandiri',), domains=frozenset({'bankmandiri.co.id'})),
     Brand(key='bri', label='BRI', category='bank', tokens=('bri',), domains=frozenset({'bri.co.id'})),
@@ -60,6 +92,64 @@ BRANDS = (
     Brand(key='imigrasi', label='Imigrasi', category='government', tokens=('imigrasi',), domains=frozenset({'imigrasi.go.id'})),
     Brand(key='kemenkeu', label='Kementerian Keuangan', category='government', tokens=('kemenkeu',), domains=frozenset({'kemenkeu.go.id'})),
 )
+
+# --- incoming dataset (merged by key) --------------------------------------
+_INCOMING_BRANDS = (
+    Brand(key='bca', label='Bank BCA', category='bank', tokens=('bca', 'bankbca', 'klikbca'), domains=frozenset({'bca.co.id', 'klikbca.com'})),
+    Brand(key='mandiri', label='Bank Mandiri', category='bank', tokens=('mandiri', 'bankmandiri'), domains=frozenset({'bankmandiri.co.id', 'mandiri.co.id'})),
+    Brand(key='bri', label='Bank BRI', category='bank', tokens=('bri', 'bankbri'), domains=frozenset({'bri.co.id'})),
+    Brand(key='bni', label='Bank BNI', category='bank', tokens=('bni', 'bankbni'), domains=frozenset({'bni.co.id'})),
+    Brand(key='cimb', label='CIMB Niaga', category='bank', tokens=('cimb', 'cimbniaga'), domains=frozenset({'cimbniaga.co.id'})),
+    Brand(key='permata', label='PermataBank', category='bank', tokens=('permata', 'permatabank'), domains=frozenset({'permatabank.com', 'permatabank.co.id'})),
+    Brand(key='gopay', label='GoPay', category='ewallet', tokens=('gopay',), domains=frozenset({'gopay.co.id', 'gojek.co.id', 'gojek.com'})),
+    Brand(key='ovo', label='OVO', category='ewallet', tokens=('ovo',), domains=frozenset({'ovo.id'})),
+    Brand(key='dana', label='DANA', category='ewallet', tokens=('dana',), domains=frozenset({'dana.id'})),
+    Brand(key='shopeepay', label='ShopeePay', category='ewallet', tokens=('shopeepay',), domains=frozenset({'shopeepay.co.id', 'shopee.co.id'})),
+    Brand(key='linkaja', label='LinkAja', category='ewallet', tokens=('linkaja',), domains=frozenset({'linkaja.id'})),
+    Brand(key='tokopedia', label='Tokopedia', category='marketplace', tokens=('tokopedia',), domains=frozenset({'tokopedia.com'})),
+    Brand(key='shopee', label='Shopee', category='marketplace', tokens=('shopee',), domains=frozenset({'shopee.co.id'})),
+    Brand(key='bukalapak', label='Bukalapak', category='marketplace', tokens=('bukalapak',), domains=frozenset({'bukalapak.com'})),
+    Brand(key='lazada', label='Lazada', category='marketplace', tokens=('lazada',), domains=frozenset({'lazada.co.id'})),
+    Brand(key='jne', label='JNE', category='courier', tokens=('jne',), domains=frozenset({'jne.co.id'})),
+    Brand(key='jnt', label='J&T Express', category='courier', tokens=('jnt',), domains=frozenset({'jnt.co.id'})),
+    Brand(key='sicepat', label='SiCepat', category='courier', tokens=('sicepat',), domains=frozenset({'sicepat.com'})),
+    Brand(key='anteraja', label='AnterAja', category='courier', tokens=('anteraja',), domains=frozenset({'anteraja.id'})),
+    Brand(key='paypal', label='PayPal', category='payment', tokens=('paypal',), domains=frozenset({'paypal.com'})),
+    Brand(key='google', label='Google', category='tech', tokens=('google',), domains=frozenset({'google.com'})),
+    Brand(key='microsoft', label='Microsoft', category='tech', tokens=('microsoft',), domains=frozenset({'microsoft.com'})),
+    Brand(key='apple', label='Apple', category='tech', tokens=('apple',), domains=frozenset({'apple.com'})),
+    Brand(key='amazon', label='Amazon', category='marketplace', tokens=('amazon',), domains=frozenset({'amazon.com'})),
+    Brand(key='facebook', label='Facebook', category='social', tokens=('facebook',), domains=frozenset({'facebook.com'})),
+    Brand(key='instagram', label='Instagram', category='social', tokens=('instagram',), domains=frozenset({'instagram.com'})),
+    Brand(key='whatsapp', label='WhatsApp', category='social', tokens=('whatsapp',), domains=frozenset({'whatsapp.com'})),
+    Brand(key='netflix', label='Netflix', category='media', tokens=('netflix',), domains=frozenset({'netflix.com'})),
+    Brand(key='kemenkeu', label='Kementerian Keuangan', category='government', tokens=('kemenkeu',), domains=frozenset({'kemenkeu.go.id'})),
+    Brand(key='pajak', label='Direktorat Jenderal Pajak', category='government', tokens=('pajak', 'djp'), domains=frozenset({'pajak.go.id'})),
+    Brand(key='bssn', label='BSSN', category='government', tokens=('bssn',), domains=frozenset({'bssn.go.id'})),
+    Brand(key='kominfo', label='Kominfo', category='government', tokens=('kominfo',), domains=frozenset({'kominfo.go.id'})),
+)
+
+
+def _combine_brands(*groups: tuple[Brand, ...]) -> tuple[Brand, ...]:
+    """Merge brand lists by ``key``; union tokens and official domains."""
+    merged: dict[str, Brand] = {}
+    for group in groups:
+        for brand in group:
+            existing = merged.get(brand.key)
+            if existing is None:
+                merged[brand.key] = brand
+                continue
+            merged[brand.key] = Brand(
+                key=existing.key,
+                label=existing.label or brand.label,
+                category=existing.category or brand.category,
+                tokens=tuple(dict.fromkeys(existing.tokens + brand.tokens)),
+                domains=frozenset(existing.domains | brand.domains),
+            )
+    return tuple(merged.values())
+
+
+BRANDS = _combine_brands(_HEAD_BRANDS, _INCOMING_BRANDS)
 
 _AMBIGUOUS_TOKENS = frozenset({'dana', 'jago', 'tiket'})
 
@@ -114,3 +204,12 @@ def brand_matches_for_host(host: str) -> list[tuple[Brand, bool]]:
         )
         matches.append((brand, official))
     return matches
+
+
+def official_domains() -> frozenset:
+    """Return every official registrable domain in the dataset (incoming)."""
+    return frozenset(
+        domain.lower()
+        for brand in BRANDS
+        for domain in brand.domains
+    )

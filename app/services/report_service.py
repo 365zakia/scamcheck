@@ -26,8 +26,9 @@ def generate_sample_report_pdf(dashboard_data: dict, history_data: dict) -> byte
     story.append(Paragraph(f"Dibuat: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", styles["SCBody"]))
     story.append(Paragraph(
         "<b>PENTING:</b> Statistik ringkasan pada laporan ini memakai data SAMPEL. "
-        "Daftar riwayat pemindaian diambil dari database hasil pemindaian tersimpan. "
-        "Jangan gunakan laporan ini sebagai satu-satunya asesmen ancaman.",
+        "Riwayat pemindaian diambil dari database hasil pemindaian tersimpan. "
+        "Threat Scanner URL memakai Detection Engine statis, tetapi laporan ini "
+        "bukan hasil scan nyata tunggal dan jangan digunakan sebagai asesmen ancaman.",
         styles["SCNotice"],
     ))
 

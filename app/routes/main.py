@@ -4,11 +4,10 @@ from flask import (
     Blueprint,
     abort,
     current_app,
-    redirect,
+    jsonify,
     render_template,
     request,
     send_file,
-    url_for,
 )
 
 from app.database import get_scan, list_scans, save_scan
@@ -18,11 +17,14 @@ from app.services.sample_data import (
     get_dashboard_data,
     get_intelligence_data,
 )
+from app.services.scan_service import analyze_url_input, build_unavailable_analysis
 
 
 main_bp = Blueprint("main", __name__)
 
 HISTORY_PER_PAGE = 10
+
+SCAN_TYPES = {"url", "email", "message"}
 
 
 @main_bp.app_context_processor
@@ -40,10 +42,9 @@ def dashboard():
 
 @main_bp.route("/scanner", methods=["GET"])
 def scanner():
-    scan_type = request.args.get("type", "url").lower()
-    if scan_type not in {"url", "email", "message"}:
-        scan_type = "url"
-    return render_template("scanner.html", active_page="scanner", selected_type=scan_type)
+    # Threat Scanner currently exposes the real URL analyzer only. Email and
+    # message channels remain visible in the UI but are marked unavailable.
+    return render_template("scanner.html", active_page="scanner", selected_type="url")
 
 
 @main_bp.route("/scan", methods=["POST"])
@@ -53,10 +54,18 @@ def scan():
     All input is treated as untrusted text. The detector performs static
     analysis only and never visits the submitted URL. Valid, assessed results
     are saved to scan history after sensitive values are redacted.
+
+    Merge note: this preserves the HEAD multi-channel engine
+    (``app.detection.analyze``) and scan-history persistence. The incoming
+    static URL flow remains available via :func:`app.detection.analyze_url`,
+    :mod:`app.services.scan_service`, and the ``/api/scan`` endpoint added in
+    the incoming change. (The incoming ``scan_type != "url" -> 400``
+    restriction on ``/scan`` conflicts with HEAD's multi-channel behavior and
+    with ``tests/test_history.py``; it is intentionally not applied here.)
     """
 
     scan_type = request.form.get("scan_type", "url").lower()
-    if scan_type not in {"url", "email", "message"}:
+    if scan_type not in SCAN_TYPES:
         scan_type = "url"
 
     content_map = {
@@ -77,11 +86,43 @@ def scan():
     return render_template("analysis_result.html", active_page="scanner", analysis=analysis)
 
 
+@main_bp.route("/api/scan", methods=["POST"])
+def api_scan():
+    """JSON API for the static URL analysis flow (incoming change)."""
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = request.form
+
+    scan_type = str(data.get("scan_type", "url")).lower()
+    if scan_type != "url":
+        return jsonify(build_unavailable_analysis(scan_type)), 400
+
+    raw_url = data.get("url_input", data.get("url", ""))
+    if not isinstance(raw_url, str):
+        raw_url = ""
+
+    analysis = analyze_url_input(raw_url)
+    return jsonify(analysis), _analysis_status_code(analysis)
+
+
+def _analysis_status_code(analysis: dict) -> int:
+    status = analysis.get("analysis_status")
+    if status == "completed":
+        return 200
+    if status == "invalid":
+        return 400
+    if status == "unavailable":
+        return 400
+    return 500
+
+
 @main_bp.route("/analysis-result")
 def analysis_result():
-    # There is no scan to display on a direct GET. Send users back to the form
-    # instead of rendering fabricated preview data.
-    return redirect(url_for("main.scanner"))
+    # Without a scan there is no result; show an empty state instead of dummy
+    # data. (Incoming renders an empty state; HEAD redirects to the scanner.
+    # No fabricated preview is rendered either way.)
+    return render_template("analysis_result.html", active_page="scanner", analysis=None)
 
 
 @main_bp.route("/intelligence")

@@ -1,16 +1,17 @@
-"""Sample/preview data for UI development.
+"""Sample data for dashboard, history, intelligence, and reports.
 
-IMPORTANT: This data is dummy/sample data for interface preview only.
-It is NOT produced by the ScamCheck detection engine.
+This data is dummy/sample data for interface preview only. It is not produced by
+the static URL detection engine and is not used by the URL scanner flow.
 """
 
 from datetime import datetime, timedelta
 
 
 SAMPLE_NOTICE = (
-    "Data sampel - halaman ini belum terhubung ke hasil scanner. Detection Engine "
-    "berbasis aturan sudah aktif di halaman Scanner. Jangan anggap data sampel ini "
-    "sebagai analisis ancaman nyata."
+    "Data sampel/pratinjau untuk dashboard, history, intelligence, dan laporan. "
+    "Detection Engine berbasis aturan sudah aktif di halaman Scanner; data pada "
+    "halaman ini bukan hasil scan nyata. Jangan anggap data sampel ini sebagai "
+    "analisis ancaman nyata."
 )
 
 
@@ -160,13 +161,16 @@ def get_intelligence_data() -> dict:
 
 
 def build_sample_analysis(scan_type: str, content: str) -> dict:
-    """Build a clearly-labeled sample analysis preview.
+    """Build a legacy preview analysis for non-URL channels.
 
-    LEGACY / UNUSED: the scanner now calls ``app.detection.analyze``. This helper
-    is kept only for reference and must not be wired back into the scan route, as
-    it fabricates demo findings instead of running detection.
+    LEGACY / UNUSED: the scanner now calls ``app.detection.analyze`` /
+    ``app.services.scan_service.analyze_url_input``. This helper is kept only
+    for reference and must not be wired back into the scan route, as it
+    fabricates demo findings instead of running detection.
 
     This does NOT perform real detection. It only shapes UI preview data.
+    The URL scanner no longer uses this function; it remains available for
+    previews that are explicitly outside the completed scanner flow.
     """
     text = (content or "").strip()
     lowered = text.lower()
@@ -176,7 +180,7 @@ def build_sample_analysis(scan_type: str, content: str) -> dict:
     if not text:
         findings.append("Tidak ada input yang diberikan. Ini adalah pratinjau sampel kosong.")
     else:
-        findings.append("Input diterima untuk ditampilkan di pratinjau (belum dianalisis oleh Detection Engine).")
+        findings.append("Input diterima untuk ditampilkan di pratinjau (bukan hasil Detection Engine URL).")
 
     # Simple preview heuristics ONLY for UI variation; explicitly not detection.
     if any(k in lowered for k in ["otp", "password", "pin", "urgent", "segera", "blokir"]):
@@ -190,7 +194,7 @@ def build_sample_analysis(scan_type: str, content: str) -> dict:
     if scan_type == "message":
         findings.append("Indikator sampel: kanal pesan dipilih; deteksi pola scam berbasis NLP belum diimplementasikan.")
     if scan_type == "url":
-        findings.append("Indikator sampel: kanal URL dipilih; pemeriksaan domain/reputasi belum diimplementasikan.")
+        findings.append("Indikator sampel: kanal URL dipilih; gunakan endpoint Threat Scanner untuk analisis nyata.")
 
     score = max(0, min(100, score))
     if score >= 70:
@@ -217,14 +221,14 @@ def build_sample_analysis(scan_type: str, content: str) -> dict:
         "findings": findings,
         "explanation": (
             "Ini adalah pratinjau analisis sampel hanya untuk demonstrasi UI. "
-            "Detection Engine ScamCheck belum diimplementasikan, "
-            "sehingga tidak ada keputusan ancaman nyata yang dibuat."
+            "Endpoint URL Scanner tidak memakai data ini; hasil URL berasal dari "
+            "Detection Engine statis."
         ),
         "recommendations": [
             "Jangan percaya pratinjau ini sebagai keputusan keamanan yang nyata.",
             "Verifikasi link atau pesan mencurigakan melalui kanal resmi.",
             "Jangan pernah membagikan OTP, PIN, password, atau kredensial perbankan.",
-            "Tunggu implementasi Detection Engine sebelum menggunakan hasil secara operasional.",
+            "Gunakan Threat Scanner URL untuk analisis URL statis yang sebenarnya.",
         ],
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "id": "SC-PREVIEW-SAMPLE",
