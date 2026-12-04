@@ -20,6 +20,7 @@ Scoring is intentionally not duplicated: :func:`assess_risk` (HEAD) and
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from uuid import uuid4
 
@@ -120,6 +121,22 @@ def _result_id() -> str:
     )
 
 
+_USERINFO_RE = re.compile(r"(?<=://)([^/@\s]+)@")
+
+
+def _safe_display_content(text: str) -> str:
+    """Return ``text`` with any URL userinfo (credentials) removed for display.
+
+    Analysis itself runs on the original string; this only sanitises the
+    rendered/output ``content`` field so passwords or tokens in a URL are never
+    echoed back to the page or API consumers. This complements the redaction
+    applied before persisting scan history.
+    """
+    if not text:
+        return text
+    return _USERINFO_RE.sub("", text)
+
+
 def analyze(scan_type: str, content: str) -> dict:
     """Analyze scanner input and return a template-ready result dictionary."""
 
@@ -175,7 +192,7 @@ def analyze(scan_type: str, content: str) -> dict:
         "type_label": TYPE_LABELS.get(
             validation.scan_type, validation.scan_type.upper()
         ),
-        "content": validation.content,
+        "content": _safe_display_content(validation.content),
         "valid": validation.valid,
         "input_validation": {
             "valid": validation.valid,

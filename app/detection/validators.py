@@ -59,9 +59,12 @@ def validate_scan_input(scan_type: object, content: object) -> ValidationResult:
         cleaned = first_token
 
     if not cleaned:
-        errors.append(
-            "Input kosong. Masukkan URL, email, atau pesan yang ingin dianalisis."
-        )
+        if normalized_type == "url":
+            errors.append("URL tidak boleh kosong. Masukkan URL yang ingin dianalisis.")
+        else:
+            errors.append(
+                "Input kosong. Masukkan URL, email, atau pesan yang ingin dianalisis."
+            )
 
     if normalized_type == "email" and cleaned and not _EMAIL_RE.search(cleaned):
         warnings.append(

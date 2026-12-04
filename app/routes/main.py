@@ -42,8 +42,10 @@ def dashboard():
 
 @main_bp.route("/scanner", methods=["GET"])
 def scanner():
-    # Threat Scanner currently exposes the real URL analyzer only. Email and
-    # message channels remain visible in the UI but are marked unavailable.
+    # Threat Scanner exposes the static URL analyzer on the URL tab. Email and
+    # message channels remain visible in the UI but are marked unavailable;
+    # the multi-channel backend remains available via ``POST /scan`` (message)
+    # and ``app.detection.analyze``.
     return render_template("scanner.html", active_page="scanner", selected_type="url")
 
 
@@ -55,13 +57,15 @@ def scan():
     analysis only and never visits the submitted URL. Valid, assessed results
     are saved to scan history after sensitive values are redacted.
 
-    Merge note: this preserves the HEAD multi-channel engine
-    (``app.detection.analyze``) and scan-history persistence. The incoming
-    static URL flow remains available via :func:`app.detection.analyze_url`,
-    :mod:`app.services.scan_service`, and the ``/api/scan`` endpoint added in
-    the incoming change. (The incoming ``scan_type != "url" -> 400``
-    restriction on ``/scan`` conflicts with HEAD's multi-channel behavior and
-    with ``tests/test_history.py``; it is intentionally not applied here.)
+    Merge note: both engines are preserved. ``scan_type == "url"`` is rendered
+    with the incoming static URL engine (:func:`app.detection.analyze_url` /
+    :mod:`app.services.scan_service`); scan history is recorded via the
+    multi-channel :func:`app.detection.analyze`. ``scan_type == "message"``
+    uses the multi-channel engine and saves history. The incoming
+    ``scan_type == "email" -> 400`` contract is applied; email analysis remains
+    available directly via ``app.detection.analyze("email", ...)``. The
+    incoming static URL flow is also exposed via :func:`app.detection.analyze_url`
+    and the ``POST /api/scan`` endpoint.
     """
 
     scan_type = request.form.get("scan_type", "url").lower()
@@ -75,6 +79,26 @@ def scan():
     }
     content = content_map.get(scan_type, "")
 
+    # Incoming amel contract: email channel is explicitly unavailable on /scan.
+    if scan_type == "email":
+        analysis = build_unavailable_analysis(scan_type)
+        return render_template("analysis_result.html", active_page="scanner", analysis=analysis), 400
+
+    if scan_type == "url":
+        # incoming static URL engine (app.services.scan_service -> analyze_url)
+        analysis = analyze_url_input(content)
+        # Rendered result uses the incoming scan_service shape. Scan history is
+        # independently recorded via the multi-channel engine (same as before),
+        # so no saved-history feature is lost; invalid/error scans are not saved.
+        if analysis.get("analysis_status") == "completed":
+            try:
+                history_result = analyze_content("url", content)
+                if history_result.get("valid") and history_result.get("risk_assessed"):
+                    save_scan(history_result)
+            except Exception:  # pragma: no cover - defensive logging only
+                current_app.logger.exception("Failed to save scan history")
+        return render_template("analysis_result.html", active_page="scanner", analysis=analysis), _analysis_status_code(analysis)
+
     analysis = analyze_content(scan_type, content)
 
     if analysis.get("valid") and analysis.get("risk_assessed"):
@@ -83,7 +107,8 @@ def scan():
         except Exception:  # pragma: no cover - defensive logging only
             current_app.logger.exception("Failed to save scan history")
 
-    return render_template("analysis_result.html", active_page="scanner", analysis=analysis)
+    status_code = 200 if analysis.get("valid") and analysis.get("risk_assessed") else 400
+    return render_template("analysis_result.html", active_page="scanner", analysis=analysis), status_code
 
 
 @main_bp.route("/api/scan", methods=["POST"])
