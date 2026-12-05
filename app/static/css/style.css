@@ -170,7 +170,7 @@ img, svg { max-width: 100%; display: block; }
 .mono { font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", monospace; font-size: 0.86rem; color: #cfcfcf; }
 .muted { color: var(--muted); }
 .small { font-size: 0.8rem; }
-.truncate-cell { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.truncate-cell { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .type-chip { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #272727; border: 1px solid var(--border-soft); color: #ddd; }
 .risk-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
@@ -357,6 +357,38 @@ img, svg { max-width: 100%; display: block; }
 .intel-section { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .mini-list { list-style: disc; padding-left: 18px; color: #d0d0d0; }
 .mini-list li { font-size: 0.9rem; }
+
+/* Scam Intelligence */
+.intel-tools-card { margin-bottom: 20px; }
+.intel-tools { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 0.9fr) auto; gap: 14px; align-items: end; }
+.intel-tools-actions { padding-bottom: 2px; }
+.intel-note { margin-top: 12px; }
+.intel-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.intel-head-body { min-width: 0; }
+.reference-banner { max-width: 430px; }
+.intel-details { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.intel-details-toggle { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; color: var(--green); font-weight: 600; font-size: 0.9rem; }
+.intel-details-toggle::-webkit-details-marker { display: none; }
+.intel-toggle-icon { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(101,217,154,0.35); background: var(--green-soft); display: inline-grid; place-items: center; color: var(--green); font-size: 0.95rem; line-height: 1; flex-shrink: 0; }
+.intel-details[open] .intel-toggle-icon { transform: rotate(45deg); }
+.intel-details-body { padding-top: 4px; }
+.warning-list li::marker { color: var(--pink); }
+.ordered-list { list-style: decimal; padding-left: 18px; }
+.ordered-list li { padding-left: 4px; }
+.source-list { list-style: none; display: flex; flex-direction: column; gap: 8px; padding-left: 0; }
+.source-list a { color: var(--green); text-decoration: underline; text-underline-offset: 2px; word-break: break-word; }
+.source-note { margin-top: 8px; }
+.intel-empty-state[hidden] { display: none !important; }
+.intel-empty-state { margin-top: 18px; }
+@media (max-width: 980px) {
+  .intel-tools { grid-template-columns: 1fr 1fr; }
+  .intel-tools-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .intel-tools { grid-template-columns: 1fr; }
+  .reference-banner { max-width: none; }
+}
+
 
 .filter-bar { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 14px; align-items: end; margin-bottom: 18px; }
 .field-group { min-width: 0; }
