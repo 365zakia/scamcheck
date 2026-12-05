@@ -24,6 +24,7 @@
     </div>
 
     <form action="{{ url_for('main.scan') }}" method="post" class="scan-form" id="scanForm" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="scan_type" id="scanTypeInput" value="{{ selected_type }}">
 
       <div class="scan-panel {% if selected_type == 'url' %}active{% endif %}" data-panel="url" aria-hidden="{{ 'false' if selected_type == 'url' else 'true' }}">

@@ -18,7 +18,6 @@ from .models import Finding
 from .text_utils import MAX_URL_LENGTH, sanitize_text, term_positions
 
 
-MAX_URL_LENGTH = 2000
 MODULE = "URL Analysis"
 
 _EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=())

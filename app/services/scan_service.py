@@ -167,6 +167,11 @@ def _completed_result(engine_result: dict) -> dict:
     )
     result.update(
         {
+            # Compatibility flags shared with the multi-channel result shape
+            # so this single object can be rendered, returned by the API and
+            # persisted to history without re-running another engine.
+            "valid": True,
+            "risk_assessed": True,
             "normalized_url": parsed.display_url,
             "input_was_normalized": not parsed.scheme_explicit,
             "risk_score": scored["score"],
@@ -242,26 +247,30 @@ def _error_result(raw: str) -> dict:
 
 
 def build_unavailable_analysis(scan_type: str) -> dict:
-    """Return a clear result for channels that are outside this stage."""
+    """Return a clear result for an unrecognised scan type.
 
-    labels = {"email": "Email", "message": "Pesan"}
-    label = labels.get(scan_type, scan_type)
+    Used when ``scan_type`` is not one of ``url`` / ``email`` / ``message``;
+    the request is rejected (HTTP 400) instead of being silently analysed as
+    a different channel.
+    """
+
+    requested = (scan_type or "").strip().lower() or "-"
     result = _base_result(
-        scan_type=scan_type,
+        scan_type=requested,
         analysis_status="unavailable",
-        status_label="Belum tersedia",
+        status_label="Jenis pemindaian tidak dikenal",
     )
     result.update(
         {
             "risk_class": "neutral",
             "explanation": (
-                f"Pemindaian {label} belum tersedia pada tahap ini. Threat Scanner "
-                "saat ini hanya menganalisis URL secara statis."
+                f"Jenis pemindaian '{requested}' tidak dikenal. "
+                "Jenis yang didukung adalah URL, Email, dan Pesan."
             ),
             "recommendations": [
-                "Gunakan tab URL untuk menganalisis tautan yang mencurigakan.",
-                "Jangan menganggap kanal Email atau Pesan sudah dianalisis.",
-                f"Analisis {label} akan ditambahkan pada tahap pengembangan terpisah.",
+                "Pilih jenis pemindaian URL, Email, atau Pesan pada Threat Scanner.",
+                "Jangan menganggap konten sudah dianalisis dengan jenis yang tidak dikenal.",
+                "Periksa kembali nilai scan_type yang dikirim oleh klien/API.",
             ],
         }
     )

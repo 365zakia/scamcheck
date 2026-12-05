@@ -1,12 +1,13 @@
 # Core web framework
 Flask>=3.0,<4.0
 python-dotenv>=1.0,<2.0
+Flask-WTF>=1.2,<2.0
 
 # Detection utilities (static and local-only)
 tldextract>=5.1,<6.0
 RapidFuzz>=3.9,<4.0
 
-# Reporting (sample PDF preview)
+# Reporting (PDF generated from an actual stored scan)
 reportlab>=4.2,<5.0
 
-# AI integration is not used by the URL scanner; reserved for a later stage.
+# AI/LLM runtime is intentionally not used: detection is rule-based.

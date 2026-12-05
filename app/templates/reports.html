@@ -9,9 +9,9 @@
   <div>
     <p class="eyebrow">Laporan Keamanan</p>
     <h2>Ringkasan hasil pemindaian dan statistik ancaman</h2>
-    <p class="lead">Area laporan ini menampilkan ringkasan berbasis data sampel. Ekspor PDF tersedia untuk pratinjau format laporan, bukan hasil deteksi nyata.</p>
+    <p class="lead">Area laporan ini menampilkan ringkasan berbasis pemindaian tersimpan aktual dari database SQLite. Ekspor PDF tersedia per pemindaian dari riwayat dan dibuat dari hasil analisis yang sebenarnya.</p>
   </div>
-  <div class="sample-banner compact"><span class="sample-badge">LAPORAN SAMPEL</span><p>{{ dashboard.sample_notice }}</p></div>
+  <div class="sample-banner compact"><span class="sample-badge">DATA AKTUAL</span><p>Statistik di bawah dihitung dari Scan History tersimpan, sama seperti Dashboard.</p></div>
 </section>
 
 <section class="stats-grid">
@@ -19,40 +19,36 @@
   {% set icon_threat = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3L20 7V12c0 4.4-3.3 8.3-8 9.8-4.7-1.5-8-5.4-8-9.8V7l8-4Z"/><path d="M12 8v5M12 16h.01"/></svg>' %}
   {% set icon_safe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>' %}
   {% set icon_channel = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19h16M7 16V9m5 7V5m5 11v-7"/></svg>' %}
-  {% with label='Total Pemindaian', value=dashboard.stats.total_scans, meta='Periode sampel', accent='pink', icon=icon_scan %}{% include 'components/_stat_card.html' %}{% endwith %}
-  {% with label='Ancaman Terdeteksi', value=dashboard.stats.threats_detected, meta='Item sampel yang ditandai', accent='pink', icon=icon_threat %}{% include 'components/_stat_card.html' %}{% endwith %}
-  {% with label='Pemindaian Aman', value=dashboard.stats.safe_scans, meta='Item sampel aman', accent='green', icon=icon_safe %}{% include 'components/_stat_card.html' %}{% endwith %}
-  {% with label='Tingkat Deteksi', value=((dashboard.stats.threats_detected / dashboard.stats.total_scans * 100)|round(1)) ~ '%', meta='Statistik sampel', accent='green', icon=icon_channel %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Total Pemindaian', value=dashboard.total_scans, meta='Scan tersimpan aktual', accent='pink', icon=icon_scan %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Ancaman Terdeteksi', value=dashboard.threats_detected, meta='Medium + High tersimpan', accent='pink', icon=icon_threat %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Pemindaian Aman', value=dashboard.low_risk, meta='Low risk tersimpan', accent='green', icon=icon_safe %}{% include 'components/_stat_card.html' %}{% endwith %}
+  {% with label='Tingkat Deteksi', value=dashboard.threat_rate ~ '%', meta='Dari scan tersimpan', accent='green', icon=icon_channel %}{% include 'components/_stat_card.html' %}{% endwith %}
 </section>
 
 <section class="grid-2">
   <div class="card">
-    <div class="card-header"><div><p class="eyebrow">Statistik Ancaman</p><h3>Distribusi Ancaman (Sampel)</h3></div></div>
+    <div class="card-header"><div><p class="eyebrow">Statistik Ancaman</p><h3>Distribusi Risiko (Aktual)</h3></div></div>
     <div class="threat-bars">
-      {% set max_val = 14 %}
-      {% for stat in dashboard.threat_stats %}
+      {% set max_val = dashboard.high_risk %}
+      {% for stat in dashboard.risk_distribution %}
+      {% set bar_pct = ((stat.count / dashboard.total_scans * 100)|round) if dashboard.total_scans else 0 %}
       <div class="bar-row">
-        <div class="bar-label"><span>{{ stat.label }}</span><span class="muted">{{ stat.value }}</span></div>
-        {% set bar_style = 'style="width: ' ~ ((stat.value / max_val * 100)|round) ~ '%"' %}
-        <div class="bar-track"><div class="bar-fill bar-{{ stat.color }}" {{ bar_style|safe }}></div></div>
+        <div class="bar-label"><span>{{ stat.label_id }}</span><span class="muted">{{ stat.count }}</span></div>
+        {% set bar_style = 'style="width: ' ~ bar_pct ~ '%"' %}
+        <div class="bar-track"><div class="bar-fill bar-{{ 'pink' if stat.key == 'high' else 'green' if stat.key == 'low' else 'pink-soft' }}" {{ bar_style|safe }}></div></div>
       </div>
+      {% else %}
+      <p class="muted">Belum ada data risiko tersimpan.</p>
       {% endfor %}
     </div>
   </div>
 
   <div class="card export-card">
     <div class="card-header"><div><p class="eyebrow">Ekspor</p><h3>Ekspor Laporan PDF</h3></div></div>
-    <p class="muted">Buat PDF ringkasan sampel untuk pratinjau format laporan. File akan diberi label sampel/pratinjau dan tidak boleh digunakan sebagai asesmen ancaman nyata.</p>
-    <div class="export-preview">
-      <div class="export-file">
-        <div class="export-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3.75H14L18.25 8V20.25H7V3.75Z"/><path d="M14 3.75V8H18.25"/><path d="M9 15h6M9 12h6"/></svg></div>
-        <div><strong>scamcheck-sample-report-preview.pdf</strong><p class="muted small">Berisi ringkasan sampel dan riwayat pemindaian terbaru.</p></div>
-      </div>
-      <a href="{{ url_for('main.export_sample_report') }}" class="btn btn-primary">Ekspor PDF Sampel</a>
-    </div>
+    <p class="muted">PDF dibuat per hasil pemindaian berdasarkan data aktual: skor, tingkat risiko, waktu, indikator, dan rekomendasi sesuai halaman hasil analisis. Unduh PDF dari tombol <strong>Download PDF</strong> pada baris riwayat di bawah atau pada detail hasil pemindaian.</p>
     <div class="notice-box">
       <strong>Status Implementasi</strong>
-      <p>Detection Engine berbasis aturan sudah aktif pada halaman scanner dan riwayat pemindaian nyata kini tersimpan di database. Ekspor PDF menggunakan ReportLab; statistik ringkasan pada laporan PDF masih memakai data sampel, sedangkan riwayat mengambil data tersimpan.</p>
+      <p>Detection Engine berbasis aturan aktif pada scanner; riwayat nyata tersimpan di SQLite (email/pesan hanya dengan persetujuan). Tidak ada statistik sampel pada halaman ini.</p>
     </div>
   </div>
 </section>
@@ -61,7 +57,7 @@
   <div class="card-header"><div><p class="eyebrow">Pratinjau Laporan</p><h3>Ringkasan Pemindaian Terbaru (Tersimpan)</h3></div></div>
   <div class="table-wrap">
     <table class="data-table">
-      <thead><tr><th>ID</th><th>Jenis</th><th>Risiko</th><th>Skor</th><th>Tanggal</th></tr></thead>
+      <thead><tr><th>ID</th><th>Jenis</th><th>Risiko</th><th>Skor</th><th>Tanggal</th><th>Aksi</th></tr></thead>
       <tbody>
         {% for item in history['items'][:8] %}
         <tr>
@@ -70,9 +66,10 @@
           <td><span class="risk-badge risk-{{ item.risk_level|lower }}">{{ risk_labels[item.risk_level] | default(item.risk_level) }}</span></td>
           <td>{{ item.score }}/100</td>
           <td class="muted">{{ item.date }}</td>
+          <td><a class="btn btn-ghost btn-sm" href="{{ url_for('main.export_scan_report', scan_id=item.id) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v11M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Download PDF</a></td>
         </tr>
         {% else %}
-        <tr><td colspan="5" class="empty-state">Belum ada riwayat pemindaian tersimpan.</td></tr>
+        <tr><td colspan="6" class="empty-state">Belum ada riwayat pemindaian tersimpan.</td></tr>
         {% endfor %}
       </tbody>
     </table>

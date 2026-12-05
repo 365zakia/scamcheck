@@ -115,10 +115,15 @@ _INCOMING_BRANDS = (
     Brand(key='sicepat', label='SiCepat', category='courier', tokens=('sicepat',), domains=frozenset({'sicepat.com'})),
     Brand(key='anteraja', label='AnterAja', category='courier', tokens=('anteraja',), domains=frozenset({'anteraja.id'})),
     Brand(key='paypal', label='PayPal', category='payment', tokens=('paypal',), domains=frozenset({'paypal.com'})),
-    Brand(key='google', label='Google', category='tech', tokens=('google',), domains=frozenset({'google.com'})),
-    Brand(key='microsoft', label='Microsoft', category='tech', tokens=('microsoft',), domains=frozenset({'microsoft.com'})),
+    # Verified official service domains whose registrable label merely
+    # *contains* a brand token (googleapis, amazonaws, microsoftonline).
+    # Listing the registrable domain -- not a broad suffix wildcard -- keeps
+    # lookalikes such as ``googleapis.com.evil.com`` flaggable (their
+    # registrable domain is ``evil.com``, not an official domain).
+    Brand(key='google', label='Google', category='tech', tokens=('google',), domains=frozenset({'google.com', 'googleapis.com'})),
+    Brand(key='microsoft', label='Microsoft', category='tech', tokens=('microsoft',), domains=frozenset({'microsoft.com', 'microsoftonline.com'})),
     Brand(key='apple', label='Apple', category='tech', tokens=('apple',), domains=frozenset({'apple.com'})),
-    Brand(key='amazon', label='Amazon', category='marketplace', tokens=('amazon',), domains=frozenset({'amazon.com'})),
+    Brand(key='amazon', label='Amazon', category='marketplace', tokens=('amazon',), domains=frozenset({'amazon.com', 'amazonaws.com'})),
     Brand(key='facebook', label='Facebook', category='social', tokens=('facebook',), domains=frozenset({'facebook.com'})),
     Brand(key='instagram', label='Instagram', category='social', tokens=('instagram',), domains=frozenset({'instagram.com'})),
     Brand(key='whatsapp', label='WhatsApp', category='social', tokens=('whatsapp',), domains=frozenset({'whatsapp.com'})),

@@ -30,7 +30,10 @@ def _save(app, scan_type: str, content: str) -> str:
 
 class HistoryPersistenceTests(unittest.TestCase):
     def setUp(self):
+        from conftest import CsrfTestClient
+
         self.app = create_app("config.TestingConfig")
+        self.app.test_client_class = CsrfTestClient
         self.client = self.app.test_client()
 
     def test_valid_scan_is_saved_and_retrieved_with_findings(self):

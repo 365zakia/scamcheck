@@ -8,7 +8,6 @@ from datetime import datetime, timedelta
 import config
 from app import create_app
 from app.database import get_db, get_dashboard_stats, save_scan
-from app.detection import analyze
 
 
 class _FileConfig(config.TestingConfig):
