@@ -31,11 +31,18 @@ HIGH_RISK_URL = (
 
 
 def _pdf_text(pdf: bytes) -> str:
-    """Extract visible text from a ReportLab PDF without extra dependencies."""
+    """Extract visible text from a ReportLab PDF without extra dependencies.
+
+    Streams are located using each object's declared ``/Length`` rather
+    than scanning for ``endstream`` in the compressed bytes, so an
+    incidental delimiter sequence in a stream cannot truncate a page.
+    """
 
     chunks: list[str] = []
-    for match in re.finditer(rb"stream(.*?)endstream", pdf, re.S):
-        chunk = b"".join(match.group(1).split()).rstrip(b"~>")
+    for match in re.finditer(rb"/Length\s+(\d+)\s*>>\s*stream\r?\n", pdf):
+        start = match.end()
+        chunk = pdf[start : start + int(match.group(1))]
+        chunk = b"".join(chunk.split()).rstrip(b"~>")
         try:
             decoded = zlib.decompress(base64.a85decode(chunk, adobe=False))
         except Exception:
@@ -95,7 +102,7 @@ def test_url_scan_result_history_and_api_are_consistent(client, app):
         "generated_at"
     ][:16] == canonical["generated_at"][:16]
     # The rendered result page (this scan's own id) links to its PDF.
-    assert b"Unduh Laporan PDF" in page.data
+    assert b"Download PDF" in page.data
 
 
 def test_url_history_detail_page_shows_same_score_and_findings(client, app):
@@ -111,7 +118,7 @@ def test_url_history_detail_page_shows_same_score_and_findings(client, app):
     assert b"66" in detail.data
     assert b"Peniruan nama merek" in detail.data
     assert b"RIWAYAT TERSIMPAN" in detail.data
-    assert b"Unduh Laporan PDF" in detail.data
+    assert b"Download PDF" in detail.data
 
 
 def test_save_scan_accepts_canonical_url_result_directly(app):
