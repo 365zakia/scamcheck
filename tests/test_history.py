@@ -57,6 +57,7 @@ class HistoryPersistenceTests(unittest.TestCase):
             data={
                 "scan_type": "message",
                 "message_input": PHISHING_MESSAGE,
+                "save_history": "1",
             },
         )
         self.assertEqual(response.status_code, 200)
@@ -68,6 +69,63 @@ class HistoryPersistenceTests(unittest.TestCase):
         item = history["items"][0]
         self.assertEqual(item["scan_type"], "message")
         self.assertEqual(item["risk_level"], "High")
+
+    def test_url_can_opt_out_of_history(self):
+        response = self.client.post(
+            "/scan",
+            data={
+                "scan_type": "url",
+                "url_input": "https://example.com/news",
+                "save_history": "0",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+
+        with self.app.app_context():
+            history = list_scans()
+
+        self.assertEqual(history["total"], 0)
+
+    def test_email_and_message_are_not_saved_without_consent(self):
+        email = self.client.post(
+            "/scan",
+            data={
+                "scan_type": "email",
+                "email_input": "OTP 123456, transfer sekarang ke rekening 1234567890.",
+            },
+        )
+        message = self.client.post(
+            "/scan",
+            data={
+                "scan_type": "message",
+                "message_input": PHISHING_MESSAGE,
+            },
+        )
+
+        self.assertEqual(email.status_code, 200)
+        self.assertEqual(message.status_code, 200)
+
+        with self.app.app_context():
+            history = list_scans()
+
+        self.assertEqual(history["total"], 0)
+
+    def test_email_is_saved_with_explicit_consent(self):
+        response = self.client.post(
+            "/scan",
+            data={
+                "scan_type": "email",
+                "email_input": PHISHING_MESSAGE,
+                "save_history": "1",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+
+        with self.app.app_context():
+            history = list_scans()
+
+        self.assertEqual(history["total"], 1)
+        self.assertEqual(history["items"][0]["scan_type"], "email")
 
     def test_invalid_and_unassessable_input_is_not_saved(self):
         empty = self.client.post(
