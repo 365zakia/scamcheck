@@ -1,6 +1,7 @@
 """Database package for persisted scan history."""
 
 from .repository import (
+    get_dashboard_stats,
     get_db,
     get_scan,
     init_db,
@@ -10,6 +11,7 @@ from .repository import (
 from .sanitizer import redact_sensitive
 
 __all__ = [
+    "get_dashboard_stats",
     "get_db",
     "get_scan",
     "init_db",

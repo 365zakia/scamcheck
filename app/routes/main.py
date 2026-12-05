@@ -10,7 +10,7 @@ from flask import (
     send_file,
 )
 
-from app.database import get_scan, list_scans, save_scan
+from app.database import get_dashboard_stats, get_scan, list_scans, save_scan
 from app.detection import analyze as analyze_content
 from app.services.report_service import generate_sample_report_pdf
 from app.services.sample_data import (
@@ -36,7 +36,7 @@ def inject_globals():
 
 @main_bp.route("/")
 def dashboard():
-    data = get_dashboard_data()
+    data = get_dashboard_stats(days=7, recent_limit=5)
     return render_template("dashboard.html", active_page="dashboard", dashboard=data)
 
 

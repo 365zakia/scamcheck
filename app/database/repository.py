@@ -418,3 +418,156 @@ def list_scans(
         "prev_page": page - 1,
         "next_page": page + 1,
     }
+
+
+def _normalize_scan_row(row) -> dict:
+    """Normalize a scans row for dashboard/history display."""
+    raw_level = str(row["risk_level"] or "").strip()
+    normalized = _normalize_level(raw_level)
+    # Keep unknown levels visible/safe instead of crashing or misclassifying.
+    if normalized is None:
+        risk_class = "unknown"
+        risk_label = raw_level if raw_level else "Tidak diketahui"
+        risk_level = raw_level or "Unknown"
+    else:
+        risk_class = normalized.lower()
+        risk_label = LEVEL_LABELS.get(normalized, normalized)
+        risk_level = normalized
+
+    scan_type = str(row["scan_type"] or "").strip().lower()
+    return {
+        "id": row["id"],
+        "scan_type": scan_type,
+        "type": TYPE_LABELS.get(scan_type, scan_type.upper() or "-"),
+        "target": _preview(row["content"]),
+        "risk_level": risk_level,
+        "risk_class": risk_class,
+        "risk_label": risk_label,
+        "score": row["risk_score"],
+        "finding_count": row["finding_count"],
+        "date": _format_date(row["created_at"]),
+    }
+
+
+def get_dashboard_stats(days: int = 7, recent_limit: int = 5) -> dict:
+    """Return dashboard statistics derived from stored scans.
+
+    Uses SQL aggregation (no full-table loading) and returns safe defaults when
+    there is no data. Unknown risk levels are counted separately and not merged
+    into Low/Medium/High buckets.
+    """
+    days = max(1, min(30, int(days or 7)))
+    recent_limit = max(1, min(10, int(recent_limit or 5)))
+
+    database = get_db()
+    with database.connection() as connection:
+        totals = connection.execute(
+            """
+            SELECT
+                COUNT(*) AS total_scans,
+                SUM(CASE WHEN risk_level = 'High' THEN 1 ELSE 0 END) AS high_risk,
+                SUM(CASE WHEN risk_level = 'Medium' THEN 1 ELSE 0 END) AS medium_risk,
+                SUM(CASE WHEN risk_level = 'Low' THEN 1 ELSE 0 END) AS low_risk,
+                SUM(CASE WHEN risk_level IN ('High', 'Medium') THEN 1 ELSE 0 END) AS threats_detected,
+                SUM(CASE WHEN risk_level NOT IN ('High', 'Medium', 'Low') THEN 1 ELSE 0 END) AS unknown_risk
+            FROM scans
+            """
+        ).fetchone()
+
+        type_rows = connection.execute(
+            """
+            SELECT scan_type, COUNT(*) AS total
+            FROM scans
+            GROUP BY scan_type
+            """
+        ).fetchall()
+
+        activity_rows = connection.execute(
+            """
+            WITH RECURSIVE days(day) AS (
+                SELECT date('now', 'localtime', ?)
+                UNION ALL
+                SELECT date(day, '+1 day')
+                FROM days
+                WHERE day < date('now', 'localtime')
+            )
+            SELECT
+                days.day AS day,
+                COALESCE(COUNT(scans.id), 0) AS total
+            FROM days
+            LEFT JOIN scans
+                ON date(scans.created_at) = days.day
+            GROUP BY days.day
+            ORDER BY days.day ASC
+            """,
+            (f"-{days - 1} day",),
+        ).fetchall()
+
+        recent_rows = connection.execute(
+            """
+            SELECT id, scan_type, content, risk_score, risk_level,
+                   finding_count, created_at
+            FROM scans
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (recent_limit,),
+        ).fetchall()
+
+    total_scans = int(totals["total_scans"] or 0)
+    high_risk = int(totals["high_risk"] or 0)
+    medium_risk = int(totals["medium_risk"] or 0)
+    low_risk = int(totals["low_risk"] or 0)
+    threats_detected = int(totals["threats_detected"] or 0)
+    unknown_risk = int(totals["unknown_risk"] or 0)
+
+    type_counts = {key: 0 for key in ALLOWED_TYPES}
+    for row in type_rows:
+        scan_type = _normalize_type(row["scan_type"])
+        if scan_type:
+            type_counts[scan_type] = int(row["total"] or 0)
+
+    def _pct(count: int) -> float:
+        if total_scans <= 0:
+            return 0.0
+        return round((count / total_scans) * 100, 1)
+
+    risk_distribution = [
+        {"key": "low", "label": "Low Risk", "label_id": "Risiko Rendah", "count": low_risk, "percent": _pct(low_risk), "class": "low"},
+        {"key": "medium", "label": "Medium Risk", "label_id": "Risiko Sedang", "count": medium_risk, "percent": _pct(medium_risk), "class": "medium"},
+        {"key": "high", "label": "High Risk", "label_id": "Risiko Tinggi", "count": high_risk, "percent": _pct(high_risk), "class": "high"},
+    ]
+
+    activity = [
+        {
+            "date": row["day"],
+            "label": row["day"][5:],
+            "count": int(row["total"] or 0),
+        }
+        for row in activity_rows
+    ]
+    max_activity = max((item["count"] for item in activity), default=0)
+
+    recent_scans = [_normalize_scan_row(row) for row in recent_rows]
+
+    return {
+        "total_scans": total_scans,
+        "threats_detected": threats_detected,
+        "high_risk": high_risk,
+        "medium_risk": medium_risk,
+        "low_risk": low_risk,
+        "unknown_risk": unknown_risk,
+        "safe_rate": _pct(low_risk),
+        "threat_rate": _pct(threats_detected),
+        "risk_distribution": risk_distribution,
+        "type_stats": [
+            {"key": "url", "label": "URL", "count": type_counts["url"]},
+            {"key": "email", "label": "Email", "count": type_counts["email"]},
+            {"key": "message", "label": "Pesan", "count": type_counts["message"]},
+        ],
+        "activity": activity,
+        "activity_max": max_activity,
+        "recent_scans": recent_scans,
+        "has_data": total_scans > 0,
+        "days": days,
+    }
