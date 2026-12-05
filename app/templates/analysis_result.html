@@ -24,7 +24,7 @@
   </div>
   <p class="eyebrow">Analysis Result</p>
   <h2>Belum ada hasil analisis</h2>
-  <p class="lead">Jalankan Threat Scanner terlebih dahulu untuk menganalisis URL. Halaman ini tidak menampilkan data sampel atau hasil statis.</p>
+  <p class="lead">Jalankan Threat Scanner terlebih dahulu untuk menganalisis URL, email, atau pesan. Halaman ini tidak menampilkan data sampel atau hasil statis.</p>
   <div class="actions-row">
     <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Buka Threat Scanner</a>
   </div>
@@ -265,6 +265,8 @@
         <p class="muted small">Tidak ada skor risiko yang dihitung karena input belum dapat dianalisis.</p>
         {% endif %}
         <p class="muted">Jenis pemindaian: <strong>{{ analysis.type_label }}</strong></p>
+        {% if analysis.sender %}<p class="muted">Pengirim: <strong>{{ analysis.sender }}</strong></p>{% endif %}
+        {% if analysis.platform %}<p class="muted">Platform: <strong>{{ analysis.platform }}</strong></p>{% endif %}
         <p class="muted">Dibuat: {{ analysis.generated_at }}</p>
         <p class="muted">ID Hasil: <span class="mono">{{ analysis.id }}</span></p>
         <p class="muted">Mesin: <span class="mono">{{ analysis.engine }} v{{ analysis.engine_version }}</span></p>
