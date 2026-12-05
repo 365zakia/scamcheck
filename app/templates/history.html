@@ -69,7 +69,7 @@
           <td><strong>{{ item.score }}</strong><span class="muted">/100</span></td>
           <td class="muted">{{ item.finding_count }}</td>
           <td class="muted">{{ item.date }}</td>
-          <td><a class="btn btn-ghost btn-sm" href="{{ url_for('main.history_detail', scan_id=item.id) }}">Detail</a></td>
+          <td><a class="btn btn-ghost btn-sm" href="{{ url_for('main.history_detail', scan_id=item.id) }}">Detail</a> <a class="btn btn-ghost btn-sm" href="{{ url_for('main.export_scan_report', scan_id=item.id) }}">PDF</a></td>
         </tr>
         {% else %}
         <tr>

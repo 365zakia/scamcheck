@@ -169,6 +169,87 @@ def _normalize_type(value: object) -> str | None:
     return text if text in ALLOWED_TYPES else None
 
 
+def _is_completed_url_result(result: dict) -> bool:
+    """True for the canonical URL result from ``scan_service``.
+
+    URL scans produce a single result object (``analysis_status`` /
+    ``is_valid`` / ``indicators``) that is rendered to the user *and* stored;
+    they never re-run a second engine for history. Email/message results use
+    the legacy ``valid`` / ``risk_assessed`` / ``findings`` shape.
+    """
+
+    return (
+        result.get("analysis_status") == "completed"
+        and bool(result.get("is_valid"))
+        and result.get("risk_score") is not None
+    )
+
+
+def _result_findings(result: dict) -> list[dict]:
+    """Normalise either result shape to repository finding rows."""
+
+    raw = result.get("findings")
+    if raw:
+        return [item for item in raw if isinstance(item, dict)]
+    normalized = []
+    for item in result.get("indicators") or []:
+        if not isinstance(item, dict):
+            continue
+        normalized.append(
+            {
+                "code": item.get("key") or item.get("code", ""),
+                "indicator": item.get("name") or item.get("indicator", ""),
+                "explanation": item.get("explanation", ""),
+                "category": item.get("group") or item.get("category", ""),
+                "weight": item.get("contribution", item.get("weight", 0)),
+                "severity": str(item.get("severity", "low")).lower(),
+                "module": item.get("module") or "ScamCheck Static URL Engine",
+                "evidence": item.get("evidence", ""),
+            }
+        )
+    return normalized
+
+
+def _result_category_scores(result: dict) -> list:
+    """Return category scores, deriving them from URL group breakdown."""
+
+    if result.get("category_scores"):
+        return result["category_scores"]
+    scores = []
+    for item in result.get("score_breakdown") or []:
+        if not isinstance(item, dict):
+            continue
+        score = int(item.get("score") or 0)
+        scores.append(
+            {
+                "category": item.get("group", ""),
+                "label": item.get("label", item.get("group", "")),
+                "score": score,
+                "cap": item.get("cap"),
+                "severity": (
+                    "high" if score >= 18 else "medium" if score >= 10 else "low"
+                ),
+            }
+        )
+    return scores
+
+
+def _result_module_summary(result: dict, findings: list[dict]) -> list:
+    if result.get("module_summary"):
+        return result["module_summary"]
+    counts: dict[str, int] = {}
+    for finding in findings:
+        module = str(finding.get("module") or "Detection Engine")
+        counts[module] = counts.get(module, 0) + 1
+    if result.get("checks"):
+        return [
+            {"module": check.get("name", ""), "count": int(check.get("count") or 0)}
+            for check in result["checks"]
+            if isinstance(check, dict) and int(check.get("count") or 0) > 0
+        ]
+    return [{"module": name, "count": count} for name, count in counts.items()]
+
+
 def save_scan(result: dict) -> str | None:
     """Persist a scored scan and return its id.
 
@@ -178,7 +259,10 @@ def save_scan(result: dict) -> str | None:
 
     if not isinstance(result, dict):
         return None
-    if not result.get("valid") or not result.get("risk_assessed"):
+    completed_url = _is_completed_url_result(result)
+    if not completed_url and (
+        not result.get("valid") or not result.get("risk_assessed")
+    ):
         return None
 
     scan_type = _normalize_type(result.get("scan_type"))
@@ -194,23 +278,38 @@ def save_scan(result: dict) -> str | None:
     risk_score = max(0, min(100, risk_score))
 
     findings = []
-    for item in result.get("findings") or []:
-        if not isinstance(item, dict):
-            continue
+    for item in _result_findings(result):
+        try:
+            weight = int(item.get("weight") or 0)
+        except (TypeError, ValueError):
+            weight = 0
         findings.append(
             {
-                "code": redact_sensitive(item.get("code", "")),
-                "indicator": redact_sensitive(item.get("indicator", "")),
+                "code": redact_sensitive(item.get("code") or item.get("key", "")),
+                "indicator": redact_sensitive(
+                    item.get("indicator") or item.get("name", "")
+                ),
                 "explanation": redact_sensitive(item.get("explanation", "")),
-                "category": redact_sensitive(item.get("category", "")),
-                "weight": int(item.get("weight") or 0),
-                "severity": redact_sensitive(item.get("severity", "low")),
+                "category": redact_sensitive(
+                    item.get("category") or item.get("group", "")
+                ),
+                "weight": weight,
+                "severity": redact_sensitive(
+                    str(item.get("severity", "low")).lower()
+                ),
                 "module": redact_sensitive(item.get("module", "")),
                 "evidence": redact_sensitive(item.get("evidence", "")),
             }
         )
 
-    created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    # Keep the exact timestamp of the single result object when available so
+    # the rendered result, history, dashboard and PDF all agree.
+    generated_at = str(result.get("generated_at") or "").strip()
+    created_at = (
+        generated_at
+        if len(generated_at) == 19 and generated_at[4] == "-" and generated_at[13] == ":"
+        else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    )
     database = get_db()
     with database.connection() as connection:
         try:
@@ -237,8 +336,8 @@ def save_scan(result: dict) -> str | None:
                             for item in result.get("recommendations") or []
                         ]
                     ),
-                    _json_dump(result.get("category_scores") or []),
-                    _json_dump(result.get("module_summary") or []),
+                    _json_dump(_result_category_scores(result)),
+                    _json_dump(_result_module_summary(result, findings)),
                     len(findings),
                     created_at,
                 ),
@@ -291,9 +390,44 @@ def get_scan(scan_id: str) -> dict | None:
         ).fetchall()
 
     risk_level = row["risk_level"]
+    category_scores = _json_load(row["category_scores"], [])
+    stored_findings = [
+        {
+            "code": finding["code"],
+            "indicator": finding["indicator"],
+            "explanation": finding["explanation"],
+            "category": finding["category"],
+            "weight": finding["weight"],
+            "severity": finding["severity"],
+            "module": finding["module"],
+            "evidence": finding["evidence"],
+        }
+        for finding in findings
+    ]
     return {
         "is_sample": False,
         "from_history": True,
+        # Compatibility aliases for consumers of the URL result shape: the
+        # same stored findings, score and level -- never re-analysed.
+        # (No ``analysis_status`` key: the history detail template renders
+        # stored scans through the findings branch.)
+        "is_valid": True,
+        "indicators": [
+            {
+                "key": finding["code"],
+                "name": finding["indicator"],
+                "group": finding["category"],
+                "explanation": finding["explanation"],
+                "evidence": finding["evidence"],
+                "severity": finding["severity"],
+                "module": finding["module"],
+                "weight": finding["weight"],
+                "contribution": finding["weight"],
+                "status": "detected",
+            }
+            for finding in stored_findings
+        ],
+        "indicator_count": row["finding_count"],
         "engine": row["engine"],
         "engine_version": row["engine_version"],
         "scan_type": row["scan_type"],
@@ -303,19 +437,7 @@ def get_scan(scan_id: str) -> dict | None:
         "content": row["content"],
         "valid": True,
         "input_validation": {"valid": True, "errors": [], "warnings": []},
-        "findings": [
-            {
-                "code": finding["code"],
-                "indicator": finding["indicator"],
-                "explanation": finding["explanation"],
-                "category": finding["category"],
-                "weight": finding["weight"],
-                "severity": finding["severity"],
-                "module": finding["module"],
-                "evidence": finding["evidence"],
-            }
-            for finding in findings
-        ],
+        "findings": stored_findings,
         "finding_count": row["finding_count"],
         "module_summary": _json_load(row["module_summary"], []),
         "risk_assessed": True,
@@ -323,7 +445,17 @@ def get_scan(scan_id: str) -> dict | None:
         "risk_level": risk_level,
         "risk_label": LEVEL_LABELS.get(risk_level, risk_level),
         "risk_class": risk_level.lower(),
-        "category_scores": _json_load(row["category_scores"], []),
+        "category_scores": category_scores,
+        "score_breakdown": [
+            {
+                "group": item.get("category", ""),
+                "label": item.get("label", item.get("category", "")),
+                "score": item.get("score", 0),
+                "cap": item.get("cap"),
+            }
+            for item in category_scores
+            if isinstance(item, dict) and item.get("cap") is not None
+        ],
         "explanation": row["explanation"],
         "recommendations": _json_load(row["recommendations"], []),
         "disclaimer": (

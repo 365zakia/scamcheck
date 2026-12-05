@@ -12,7 +12,8 @@ from functools import lru_cache
 
 
 MAX_CONTENT_LENGTH = 5000
-MAX_URL_LENGTH = 2000
+# Keep in sync with url_parser.MAX_URL_LENGTH (single URL length policy).
+MAX_URL_LENGTH = 2048
 
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _WHITESPACE_RE = re.compile(r"\s+")

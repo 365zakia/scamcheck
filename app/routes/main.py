@@ -13,11 +13,8 @@ from flask import (
 from app.database import get_dashboard_stats, get_scan, list_scans, save_scan
 from app.detection import analyze as analyze_content
 from app.detection import build_email_content
-from app.services.report_service import generate_sample_report_pdf
-from app.services.sample_data import (
-    get_dashboard_data,
-    get_intelligence_data,
-)
+from app.services.report_service import generate_scan_report_pdf
+from app.services.sample_data import get_intelligence_data
 from app.services.scan_service import analyze_url_input, build_unavailable_analysis
 
 
@@ -61,20 +58,23 @@ def scan():
     analysis only and never visits the submitted URL. Valid, assessed results
     may be saved to scan history after sensitive values are redacted.
 
-    Both engines are preserved. ``scan_type == "url"`` is rendered with the
-    incoming static URL engine (:func:`app.detection.analyze_url` /
-    :mod:`app.services.scan_service`); scan history is recorded via the
-    multi-channel :func:`app.detection.analyze`. ``scan_type`` ``email`` and
-    ``message`` use the multi-channel engine. Email structured fields
-    (sender/subject/body) are composed by
-    :func:`app.detection.build_email_content`; message sender/platform are
-    passed as context. Persistence for email/message is opt-in through the
-    ``save_history`` form field.
+    A single analysis object is the source of truth for every channel: the
+    object rendered to the user is the same object persisted to scan history
+    (when saving is allowed). URL scans are produced once by
+    :mod:`app.services.scan_service` (static URL engine) and that exact
+    result -- score, risk level, indicators, recommendations -- is stored;
+    no second engine is re-run for history. ``email`` and ``message`` use
+    the multi-channel engine. Email structured fields are composed by
+    :func:`app.detection.build_email_content`. Persistence for
+    email/message is opt-in through the ``save_history`` form field.
     """
 
     scan_type = request.form.get("scan_type", "url").lower()
     if scan_type not in SCAN_TYPES:
-        scan_type = "url"
+        analysis = build_unavailable_analysis(scan_type)
+        return render_template(
+            "analysis_result.html", active_page="scanner", analysis=analysis
+        ), 400
 
     if scan_type == "email":
         content = build_email_content(
@@ -98,16 +98,12 @@ def scan():
     )
 
     if scan_type == "url":
-        # incoming static URL engine (app.services.scan_service -> analyze_url)
+        # Single canonical result: rendered as-is and persisted as-is.
         analysis = analyze_url_input(content)
-        # Rendered result uses the incoming scan_service shape. Scan history is
-        # independently recorded via the multi-channel engine (same as before),
-        # so no saved-history feature is lost; invalid/error scans are not saved.
+        analysis["saved_to_history"] = False
         if should_save and analysis.get("analysis_status") == "completed":
             try:
-                history_result = analyze_content("url", content)
-                if history_result.get("valid") and history_result.get("risk_assessed"):
-                    save_scan(history_result)
+                analysis["saved_to_history"] = save_scan(analysis) is not None
             except Exception:  # pragma: no cover - defensive logging only
                 current_app.logger.exception("Failed to save scan history")
         return render_template("analysis_result.html", active_page="scanner", analysis=analysis), _analysis_status_code(analysis)
@@ -119,9 +115,10 @@ def scan():
         platform=request.form.get("message_platform", ""),
     )
 
+    analysis["saved_to_history"] = False
     if should_save and analysis.get("valid") and analysis.get("risk_assessed"):
         try:
-            save_scan(analysis)
+            analysis["saved_to_history"] = save_scan(analysis) is not None
         except Exception:  # pragma: no cover - defensive logging only
             current_app.logger.exception("Failed to save scan history")
 
@@ -242,7 +239,9 @@ def history_detail(scan_id: str):
 
 @main_bp.route("/reports")
 def reports():
-    dashboard_data = get_dashboard_data()
+    # Reports summarise the actual stored scans (same SQLite source as the
+    # dashboard and history) -- never sample statistics.
+    dashboard_data = get_dashboard_stats(days=7, recent_limit=5)
     history_data = list_scans(page=1, per_page=HISTORY_PER_PAGE)
     return render_template(
         "reports.html",
@@ -252,16 +251,27 @@ def reports():
     )
 
 
-@main_bp.route("/reports/export/sample.pdf")
-def export_sample_report():
-    dashboard_data = get_dashboard_data()
-    history_data = list_scans(page=1, per_page=HISTORY_PER_PAGE)
-    pdf_bytes = generate_sample_report_pdf(dashboard_data, history_data)
+@main_bp.route("/history/<scan_id>/report.pdf")
+def export_scan_report(scan_id: str):
+    """Download a PDF generated from one actual stored scan result.
+
+    The PDF is built from the same ``get_scan()`` record rendered by the
+    history detail page. ScamCheck is currently a single-user local app
+    with no accounts; if it becomes multi-user, an ownership/authorisation
+    check must be added here before ``get_scan()`` so one user cannot
+    download another user's scan.
+    """
+
+    analysis = get_scan(scan_id)
+    if analysis is None:
+        abort(404)
+    pdf_bytes = generate_scan_report_pdf(analysis)
+    safe_id = "".join(ch for ch in scan_id if ch.isalnum() or ch in "-_") or "scan"
     return send_file(
         BytesIO(pdf_bytes),
         mimetype="application/pdf",
         as_attachment=True,
-        download_name="scamcheck-sample-report-preview.pdf",
+        download_name=f"scamcheck-{safe_id}.pdf",
     )
 
 

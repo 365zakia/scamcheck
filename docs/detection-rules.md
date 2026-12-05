@@ -187,6 +187,8 @@ Aturan dilewati jika domain registrable persis sama dengan domain resmi merek. C
 - `paypal.com.evil.com` ditandai karena label `paypal` muncul, tetapi registrable domain-nya `evil.com`;
 - `secure-paypal-login.example` dapat ditandai melalui token atau substring.
 
+Domain layanan resmi yang label registrable-nya hanya *memuat* nama merek juga tercantum sebagai domain resmi, sehingga tidak terdeteksi sebagai peniruan merek: `googleapis.com` (Google APIs), `amazonaws.com` (AWS, termasuk `s3.amazonaws.com`), dan `microsoftonline.com` (Microsoft Online). Ini pengecualian per domain registrable — bukan wildcard — sehingga `googleapis.com.evil.com` dan `microsoftonline.com.evil.com` (registrable domain `evil.com`) tetap terdeteksi. Catatan: domain resmi tetap dapat disalahgunakan (misalnya bucket/tenant), jadi pengecualian ini hanya menonaktifkan aturan merek/kemiripan, bukan aturan lain.
+
 ## 4. Dataset Merek
 
 Dataset berada di `app/detection/brands.py`. Dataset ini kecil, lokal, dan bukan basis data reputasi.
@@ -213,10 +215,10 @@ Dataset berada di `app/detection/brands.py`. Dataset ini kecil, lokal, dan bukan
 | SiCepat | sicepat | sicepat.com |
 | AnterAja | anteraja | anteraja.id |
 | PayPal | paypal | paypal.com |
-| Google | google | google.com |
-| Microsoft | microsoft | microsoft.com |
+| Google | google | google.com, googleapis.com |
+| Microsoft | microsoft | microsoft.com, microsoftonline.com |
 | Apple | apple | apple.com |
-| Amazon | amazon | amazon.com |
+| Amazon | amazon | amazon.com, amazonaws.com |
 | Facebook | facebook | facebook.com |
 | Instagram | instagram | instagram.com |
 | WhatsApp | whatsapp | whatsapp.com |
@@ -275,6 +277,9 @@ Nilai berikut berasal dari engine saat ini dan dapat berubah jika aturan atau da
 | `https://paypal.com.evil.com/login` | 33 | Medium | Brand impersonation, keyword |
 | `https://paypa1.com/` | 6 | Low | Domain similarity |
 | `http://paypal.com.a.b.c.evil.xyz/login/verify/account/update/bonus?otp=transfer` | 66 | High | Brand impersonation, subdomain, TLD, keyword, deep path |
+| `https://www.googleapis.com/` | 0 | Low | Tidak ada (domain resmi Google APIs) |
+| `https://s3.amazonaws.com/` | 0 | Low | Tidak ada (domain resmi AWS) |
+| `https://login.microsoftonline.com/` | 3 | Low | Keyword `login` saja (bukan peniruan merek) |
 
 ## 8. Kontrak Hasil dan Status
 
@@ -301,7 +306,7 @@ URL yang ditampilkan pada hasil `completed` adalah URL ternormalisasi. Bagian us
 - Domain internasional dapat memakai Punycode secara sah. Deteksi homograph berbasis pencampuran aksara tidak menangkap semua variasi visual.
 - Aturan TLD hanya indikator ringan; TLD yang terdaftar tidak otomatis berbahaya.
 - Hasil bukan jaminan keamanan dan harus diverifikasi melalui kanal resmi.
-- Belum ada penyimpanan hasil scan, riwayat nyata, atau integrasi AI pada alur URL.
+- Hasil pemindaian URL yang valid disimpan ke SQLite (Scan History) — objek hasil yang sama yang ditampilkan, tanpa analisis ulang. Tidak ada integrasi AI pada alur URL.
 
 ## 10. Pengujian
 
@@ -384,3 +389,21 @@ Skor dihitung dari bobot tertinggi per kategori, ditambah bonus keberagaman bila
 - Klaim identitas hanya diverifikasi dari teks, bukan dari sertifikat atau domain nyata.
 - Analisis kontekstual dapat menghasilkan false positive/false negative.
 - Hasil bukan jaminan bahwa email/pesan aman atau penipuan.
+
+## 12. Konsistensi Hasil, Keamanan HTTP, dan PDF Aktual
+
+### 12.1 Satu objek hasil untuk semua tampilan
+
+Setiap pemindaian menghasilkan **satu** objek hasil. Objek yang sama dipakai untuk halaman hasil analisis, respons API, penyimpanan riwayat (`save_scan`), statistik dashboard, halaman detail riwayat, dan laporan PDF. Riwayat URL tidak lagi menjalankan engine kedua: `repository.save_scan()` menerima bentuk hasil `scan_service` (`analysis_status=completed`, `indicators`, `score_breakdown`) dan memetakannya ke skema penyimpanan yang sama dengan hasil multi-kanal (skor, level, `findings`, `category_scores`, rekomendasi, dan `generated_at` dipertahankan). Sebelum perbaikan ini, URL contoh yang sama dapat tampil sebagai skor 66/High tetapi tersimpan sebagai 57/Medium.
+
+### 12.2 Keamanan aplikasi
+
+- CSRF Flask-WTF aktif untuk form `POST /scan` di semua konfigurasi (termasuk pengujian; klien tes mengambil token dari halaman scanner seperti browser). `POST /api/scan` dikecualikan secara terdesain karena stateless tanpa cookie autentikasi.
+- Header: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, CSP `default-src 'self'` (dengan pengecualian terbatas untuk Google Fonts dan inline script/style yang memang dipakai template), dan HSTS hanya pada request HTTPS.
+- `MAX_CONTENT_LENGTH` 64 KiB (413 bila terlampaui); batas panjang per kanal tetap berlaku (URL 2048, email/pesan 5000 karakter).
+- Rate limiting in-process 30 request/menit/IP untuk endpoint pemindaian (429 setelah batas; penyimpanan memori proses tunggal).
+- `SECRET_KEY` wajib dari environment pada mode production; debug tidak aktif di luar konfigurasi development yang eksplisit.
+
+### 12.3 PDF berdasarkan hasil aktual
+
+`GET /history/<scan_id>/report.pdf` membuat PDF dari record `get_scan()` yang sama dengan halaman detail riwayat: ID, jenis, waktu, skor, tingkat risiko, konten terpindai (tersensor), penjelasan, indikator (nama, severity, bukti, penjelasan), dan rekomendasi sesuai hasil analisis. Tidak ada data sampel pada PDF, halaman Laporan, Dashboard, maupun Riwayat. Fungsi generator PDF sampel lama telah dihapus setelah dipastikan tidak lagi direferensikan route/template/test mana pun. Karena aplikasi saat ini single-user lokal tanpa akun, belum ada pemeriksaan kepemilikan per pengguna; bila menjadi multi-user, otorisasi wajib ditambahkan sebelum akses riwayat/PDF.
