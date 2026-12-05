@@ -11,9 +11,11 @@ import re
 from urllib.parse import urlparse
 
 from .brands import Brand, brands_in_text
+from .checks import brand_impersonation as brand_impersonation_check
+from .checks import domain_similarity as domain_similarity_check
 from .models import Finding
 from .text_utils import normalize_text, safe_evidence, term_positions
-from .url_analysis import analyze_url
+from .url_parser import UrlValidationError, parse_url
 
 
 MODULE = "Email Analysis"
@@ -138,12 +140,90 @@ def _finding(
     )
 
 
+_SENDER_DOMAIN_CHECKS = (
+    (
+        brand_impersonation_check,
+        "sender_brand_impersonation",
+        "brand_impersonation",
+    ),
+    (
+        domain_similarity_check,
+        "sender_domain_similarity",
+        "domain",
+    ),
+)
+
+
 def _sender_domain_findings(domain: str) -> list[Finding]:
-    """Reuse static URL checks on the sender domain (no DNS/network access)."""
+    """Run lookalike checks on the sender domain (no DNS/network access).
+
+    The sender domain is parsed with the shared URL parser and then checked by
+    the existing ``checks.brand_impersonation`` and ``checks.domain_similarity``
+    rules. Embedded links in the body use ``url_analysis`` instead, so the two
+    URL engines never score the same indicator twice.
+    """
 
     if not domain:
         return []
-    return analyze_url(f"https://{domain}", module=MODULE)
+    try:
+        parsed = parse_url(f"https://{domain}")
+    except UrlValidationError:
+        return [
+            _finding(
+                "sender_domain_invalid",
+                "Domain pengirim tidak valid",
+                (
+                    "Domain pada alamat pengirim tidak dapat diparse sebagai "
+                    "domain yang valid. Konten tetap dianalisis, tetapi "
+                    "identitas pengirim tidak dapat diverifikasi dari teks."
+                ),
+                "sender",
+                0,
+                "info",
+                domain[:120],
+            )
+        ]
+
+    findings: list[Finding] = []
+    for module, code, category in _SENDER_DOMAIN_CHECKS:
+        for item in module.run(parsed):
+            findings.append(
+                Finding(
+                    code=f"email.{code}",
+                    indicator=item.name,
+                    explanation=item.explanation,
+                    category=category,
+                    weight=item.weight,
+                    severity=item.severity.lower(),
+                    module=MODULE,
+                    evidence=item.evidence[:120],
+                    metadata={"group": item.group, "source": module.NAME},
+                )
+            )
+    return findings
+
+
+def build_email_content(
+    sender: str = "", subject: str = "", body: str = ""
+) -> str:
+    """Compose structured email fields into canonical header + body text.
+
+    Existing header parsing in this module reads ``From:`` and ``Subject:``
+    lines, so structured input and pasted raw email share the same analysis
+    path. Empty fields are omitted rather than written as empty headers.
+    """
+
+    lines: list[str] = []
+    sender = (sender or "").strip()
+    subject = (subject or "").strip()
+    if sender:
+        lines.append(f"From: {sender}")
+    if subject:
+        lines.append(f"Subject: {subject}")
+    if lines:
+        lines.append("")
+    lines.append(body or "")
+    return "\n".join(lines)
 
 
 def _link_findings(content: str) -> list[Finding]:
@@ -227,6 +307,38 @@ def analyze_email(content: str) -> list[Finding]:
     _, reply_to_address = _split_address(reply_to_value)
     from_domain = _domain(from_address)
     reply_domain = _domain(reply_to_address)
+
+    if from_value and not from_address:
+        findings.append(
+            _finding(
+                "sender_malformed",
+                "Alamat pengirim tidak dapat dikenali",
+                (
+                    "Header From ada, tetapi tidak memuat alamat email yang "
+                    "dapat diparse. Identitas pengirim tidak dapat diverifikasi "
+                    "dari teks."
+                ),
+                "sender",
+                6,
+                "low",
+                from_value[:80],
+            )
+        )
+    elif from_address and not _EMAIL_RE.fullmatch(from_address):
+        findings.append(
+            _finding(
+                "sender_malformed",
+                "Format alamat pengirim tidak lazim",
+                (
+                    "Alamat pengirim tidak mengikuti format email standar. "
+                    "Periksa kembali melalui header email asli."
+                ),
+                "sender",
+                6,
+                "low",
+                from_address[:80],
+            )
+        )
 
     sender_findings = _sender_domain_findings(from_domain)
     findings.extend(sender_findings)
