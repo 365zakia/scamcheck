@@ -58,6 +58,7 @@ def _base_result(
     return {
         "id": _new_id(),
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "engine": "ScamCheck Static URL Engine",
         "engine_version": ENGINE_VERSION,
         "scan_type": scan_type,
         "analysis_status": analysis_status,
