@@ -73,7 +73,10 @@ def scan():
     if scan_type not in SCAN_TYPES:
         analysis = build_unavailable_analysis(scan_type)
         return render_template(
-            "analysis_result.html", active_page="scanner", analysis=analysis
+            "analysis_result.html",
+            active_page="scanner",
+            analysis=analysis,
+            scan_id=None,
         ), 400
 
     if scan_type == "email":
@@ -100,13 +103,23 @@ def scan():
     if scan_type == "url":
         # Single canonical result: rendered as-is and persisted as-is.
         analysis = analyze_url_input(content)
-        analysis["saved_to_history"] = False
+        # Keep the exact id returned by save_scan() and pass it to the
+        # template as ``scan_id``: the "Download PDF" button is rendered
+        # only when a real stored scan exists to link to. The boolean flag
+        # is kept for backward compatibility with the result dict shape.
+        saved_scan_id = None
         if should_save and analysis.get("analysis_status") == "completed":
             try:
-                analysis["saved_to_history"] = save_scan(analysis) is not None
+                saved_scan_id = save_scan(analysis)
             except Exception:  # pragma: no cover - defensive logging only
                 current_app.logger.exception("Failed to save scan history")
-        return render_template("analysis_result.html", active_page="scanner", analysis=analysis), _analysis_status_code(analysis)
+        analysis["saved_to_history"] = saved_scan_id is not None
+        return render_template(
+            "analysis_result.html",
+            active_page="scanner",
+            analysis=analysis,
+            scan_id=saved_scan_id,
+        ), _analysis_status_code(analysis)
 
     analysis = analyze_content(
         scan_type,
@@ -115,15 +128,21 @@ def scan():
         platform=request.form.get("message_platform", ""),
     )
 
-    analysis["saved_to_history"] = False
+    saved_scan_id = None
     if should_save and analysis.get("valid") and analysis.get("risk_assessed"):
         try:
-            analysis["saved_to_history"] = save_scan(analysis) is not None
+            saved_scan_id = save_scan(analysis)
         except Exception:  # pragma: no cover - defensive logging only
             current_app.logger.exception("Failed to save scan history")
+    analysis["saved_to_history"] = saved_scan_id is not None
 
     status_code = 200 if analysis.get("valid") and analysis.get("risk_assessed") else 400
-    return render_template("analysis_result.html", active_page="scanner", analysis=analysis), status_code
+    return render_template(
+        "analysis_result.html",
+        active_page="scanner",
+        analysis=analysis,
+        scan_id=saved_scan_id,
+    ), status_code
 
 
 @main_bp.route("/api/scan", methods=["POST"])
@@ -188,7 +207,9 @@ def analysis_result():
     # Without a scan there is no result; show an empty state instead of dummy
     # data. (Incoming renders an empty state; HEAD redirects to the scanner.
     # No fabricated preview is rendered either way.)
-    return render_template("analysis_result.html", active_page="scanner", analysis=None)
+    return render_template(
+        "analysis_result.html", active_page="scanner", analysis=None, scan_id=None
+    )
 
 
 @main_bp.route("/intelligence")
@@ -234,6 +255,7 @@ def history_detail(scan_id: str):
         "analysis_result.html",
         active_page="history",
         analysis=analysis,
+        scan_id=scan_id,
     )
 
 

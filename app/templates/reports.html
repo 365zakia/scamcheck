@@ -45,7 +45,7 @@
 
   <div class="card export-card">
     <div class="card-header"><div><p class="eyebrow">Ekspor</p><h3>Ekspor Laporan PDF</h3></div></div>
-    <p class="muted">PDF dibuat per hasil pemindaian berdasarkan data aktual: skor, tingkat risiko, waktu, indikator, dan rekomendasi sesuai halaman hasil analisis. Unduh PDF dari tombol <strong>PDF</strong> pada baris riwayat di bawah atau pada detail hasil pemindaian.</p>
+    <p class="muted">PDF dibuat per hasil pemindaian berdasarkan data aktual: skor, tingkat risiko, waktu, indikator, dan rekomendasi sesuai halaman hasil analisis. Unduh PDF dari tombol <strong>Download PDF</strong> pada baris riwayat di bawah atau pada detail hasil pemindaian.</p>
     <div class="notice-box">
       <strong>Status Implementasi</strong>
       <p>Detection Engine berbasis aturan aktif pada scanner; riwayat nyata tersimpan di SQLite (email/pesan hanya dengan persetujuan). Tidak ada statistik sampel pada halaman ini.</p>
@@ -66,7 +66,7 @@
           <td><span class="risk-badge risk-{{ item.risk_level|lower }}">{{ risk_labels[item.risk_level] | default(item.risk_level) }}</span></td>
           <td>{{ item.score }}/100</td>
           <td class="muted">{{ item.date }}</td>
-          <td><a class="btn btn-ghost btn-sm" href="{{ url_for('main.export_scan_report', scan_id=item.id) }}">PDF</a></td>
+          <td><a class="btn btn-ghost btn-sm" href="{{ url_for('main.export_scan_report', scan_id=item.id) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v11M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Download PDF</a></td>
         </tr>
         {% else %}
         <tr><td colspan="6" class="empty-state">Belum ada riwayat pemindaian tersimpan.</td></tr>

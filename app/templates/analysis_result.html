@@ -218,7 +218,7 @@
 <div class="actions-row">
   <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Periksa URL Lain</a>
   <a href="{{ url_for('main.history') }}" class="btn btn-ghost">Ke Scan History</a>
-  {% if analysis.saved_to_history %}<a href="{{ url_for('main.export_scan_report', scan_id=analysis.id) }}" class="btn btn-ghost">Unduh Laporan PDF</a>{% endif %}
+  {% if scan_id %}<a href="{{ url_for('main.export_scan_report', scan_id=scan_id) }}" class="btn btn-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v11M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Download PDF</a>{% endif %}
 </div>
 
 {% else %}
@@ -387,12 +387,11 @@
   {% if analysis.from_history %}
   <a href="{{ url_for('main.history') }}" class="btn btn-primary">Kembali ke Scan History</a>
   <a href="{{ url_for('main.scanner') }}" class="btn btn-ghost">Periksa Input Lain</a>
-  <a href="{{ url_for('main.export_scan_report', scan_id=analysis.id) }}" class="btn btn-ghost">Unduh Laporan PDF</a>
   {% else %}
   <a href="{{ url_for('main.scanner') }}" class="btn btn-primary">Periksa Input Lain</a>
   <a href="{{ url_for('main.history') }}" class="btn btn-ghost">Ke Scan History</a>
-  {% if analysis.saved_to_history %}<a href="{{ url_for('main.export_scan_report', scan_id=analysis.id) }}" class="btn btn-ghost">Unduh Laporan PDF</a>{% endif %}
   {% endif %}
+  {% if scan_id %}<a href="{{ url_for('main.export_scan_report', scan_id=scan_id) }}" class="btn btn-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v11M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Download PDF</a>{% endif %}
 </div>
 {% endif %}
 {% endblock %}
