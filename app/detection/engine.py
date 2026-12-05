@@ -36,6 +36,7 @@ from .checks import (
     url_syntax,
 )
 from .email_analysis import analyze_email
+from .embedded_urls import analyze_embedded_urls
 from .indonesian_patterns import analyze_indonesian_patterns
 from .message_analysis import analyze_message
 from .models import Finding
@@ -43,7 +44,7 @@ from .risk_scoring import assess_risk
 from .scoring import apply_scoring
 from .social_engineering import analyze_social_engineering
 from .suspicious_keywords import analyze_keywords
-from .text_utils import extract_urls
+from .text_utils import sanitize_text
 from .url_analysis import analyze_url as analyze_url_findings
 from .url_parser import MAX_URL_LENGTH, ParsedUrl, UrlValidationError, parse_url
 from .validators import validate_scan_input
@@ -137,10 +138,23 @@ def _safe_display_content(text: str) -> str:
     return _USERINFO_RE.sub("", text)
 
 
-def analyze(scan_type: str, content: str) -> dict:
-    """Analyze scanner input and return a template-ready result dictionary."""
+def analyze(
+    scan_type: str,
+    content: str,
+    *,
+    sender: str = "",
+    platform: str = "",
+) -> dict:
+    """Analyze scanner input and return a template-ready result dictionary.
+
+    ``sender`` and ``platform`` are optional message context. Email structured
+    fields are composed into the content by
+    :func:`app.detection.email_analysis.build_email_content` before this call.
+    """
 
     validation = validate_scan_input(scan_type, content)
+    sender = sanitize_text(sender, 200)
+    platform = sanitize_text(platform, 40)
     findings: list[Finding] = []
 
     if validation.valid:
@@ -152,15 +166,13 @@ def analyze(scan_type: str, content: str) -> dict:
             findings.extend(analyze_keywords(text))
             findings.extend(analyze_social_engineering(text))
             findings.extend(analyze_indonesian_patterns(text))
-            for url in extract_urls(text, limit=5):
-                findings.extend(analyze_url_findings(url))
+            findings.extend(analyze_embedded_urls(text, limit=5))
         else:
-            findings.extend(analyze_message(text))
+            findings.extend(analyze_message(text, sender=sender, platform=platform))
             findings.extend(analyze_keywords(text))
             findings.extend(analyze_social_engineering(text))
             findings.extend(analyze_indonesian_patterns(text))
-            for url in extract_urls(text, limit=5):
-                findings.extend(analyze_url_findings(url))
+            findings.extend(analyze_embedded_urls(text, limit=5))
 
     findings = _dedupe_findings(findings)
     risk = assess_risk(findings)
@@ -193,6 +205,8 @@ def analyze(scan_type: str, content: str) -> dict:
             validation.scan_type, validation.scan_type.upper()
         ),
         "content": _safe_display_content(validation.content),
+        "sender": sender,
+        "platform": platform,
         "valid": validation.valid,
         "input_validation": {
             "valid": validation.valid,

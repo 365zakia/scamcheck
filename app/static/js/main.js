@@ -26,18 +26,50 @@
   const tabs = $$('.scan-tab');
   const panels = $$('.scan-panel');
   const scanTypeInput = $('#scanTypeInput');
-  tabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      if (tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
-      const type = tab.dataset.type;
-      tabs.forEach((t) => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
-      tab.classList.add('active');
-      tab.setAttribute('aria-selected', 'true');
-      panels.forEach((p) => p.classList.toggle('active', p.dataset.panel === type));
-      if (scanTypeInput) scanTypeInput.value = type;
+  const saveHistory = $('#saveHistory');
+  let saveHistoryTouched = false;
+
+  saveHistory?.addEventListener('change', () => { saveHistoryTouched = true; });
+
+  function activeType() {
+    return scanTypeInput?.value || 'url';
+  }
+
+  function activeTab() {
+    return tabs.find((tab) => tab.dataset.type === activeType());
+  }
+
+  function updateSubmitLabel(labelOverride) {
+    const label = scanSubmitBtn ? $('.btn-label', scanSubmitBtn) : null;
+    if (label) label.textContent = labelOverride || activeTab()?.dataset.label || 'Analisis';
+  }
+
+  function setType(type, updateQuery = true) {
+    tabs.forEach((t) => {
+      const on = t.dataset.type === type;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    panels.forEach((p) => {
+      const on = p.dataset.panel === type;
+      p.classList.toggle('active', on);
+      p.setAttribute('aria-hidden', on ? 'false' : 'true');
+    });
+    if (scanTypeInput) scanTypeInput.value = type;
+    if (saveHistory && !saveHistoryTouched) saveHistory.checked = type === 'url';
+    updateSubmitLabel();
+    setScanError('');
+    if (updateQuery) {
       const url = new URL(window.location.href);
       url.searchParams.set('type', type);
       window.history.replaceState({}, '', url);
+    }
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      if (tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
+      setType(tab.dataset.type);
     });
   });
 
@@ -46,6 +78,8 @@
   const scanSubmitBtn = $('#scanSubmitBtn');
   const scanError = $('#scanError');
   const urlField = $('#urlInput');
+  const emailField = $('#emailInput');
+  const messageField = $('#messageInput');
   let submitting = false;
 
   function setScanError(message) {
@@ -54,14 +88,14 @@
 
   function validateUrlInput(value) {
     const text = (value || '').trim();
-    if (!text) return { ok: false, message: 'URL tidak boleh kosong.' };
-    if (text.length > 2048) return { ok: false, message: 'URL melebihi batas 2048 karakter.' };
-    if (/\s/.test(text)) return { ok: false, message: 'URL tidak boleh mengandung spasi.' };
-    if (/[\u0000-\u001f\u007f]/.test(text)) return { ok: false, message: 'URL mengandung karakter kontrol yang tidak valid.' };
+    if (!text) return { ok: false, message: 'URL tidak boleh kosong.', field: urlField };
+    if (text.length > 2048) return { ok: false, message: 'URL melebihi batas 2048 karakter.', field: urlField };
+    if (/\s/.test(text)) return { ok: false, message: 'URL tidak boleh mengandung spasi.', field: urlField };
+    if (/[\u0000-\u001f\u007f]/.test(text)) return { ok: false, message: 'URL mengandung karakter kontrol yang tidak valid.', field: urlField };
 
     const scheme = text.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
     if (scheme && !/^https?:\/\//i.test(text) && !scheme[1].includes('.')) {
-      return { ok: false, message: 'Gunakan hanya skema http:// atau https://.' };
+      return { ok: false, message: 'Gunakan hanya skema http:// atau https://.', field: urlField };
     }
 
     const withoutScheme = text.replace(/^(?:https?:)?\/\//i, '');
@@ -74,23 +108,55 @@
     } else {
       host = hostPort.split(':')[0];
     }
-    if (!host) return { ok: false, message: 'Masukkan hostname atau domain yang valid.' };
+    if (!host) return { ok: false, message: 'Masukkan hostname atau domain yang valid.', field: urlField };
 
     const isIpv4 = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
     const isIpv6 = host.includes(':');
     if (!host.includes('.') && !isIpv4 && !isIpv6) {
-      return { ok: false, message: 'Masukkan domain lengkap, misalnya example.com.' };
+      return { ok: false, message: 'Masukkan domain lengkap, misalnya example.com.', field: urlField };
     }
 
     return { ok: true, message: '' };
   }
 
-  if (urlField) {
-    urlField.addEventListener('input', () => {
-      urlField.style.borderColor = '';
+  function validateEmailInput() {
+    const sender = ($('#emailSender')?.value || '').trim();
+    const subject = ($('#emailSubject')?.value || '').trim();
+    const body = (emailField?.value || '').trim();
+    if (!sender && !subject && !body) {
+      return { ok: false, message: 'Isi email, subject, atau alamat pengirim terlebih dahulu.', field: emailField };
+    }
+    if (sender) {
+      const bracket = sender.match(/<([^>]+)>/);
+      const address = (bracket ? bracket[1] : sender).trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+        return { ok: false, message: 'Alamat pengirim tidak valid.', field: $('#emailSender') };
+      }
+    }
+    if (sender.length + subject.length + body.length > 5000) {
+      return { ok: false, message: 'Total input email melebihi 5000 karakter.', field: emailField };
+    }
+    return { ok: true, message: '' };
+  }
+
+  function validateMessageInput() {
+    const sender = ($('#messageSender')?.value || '').trim();
+    const text = (messageField?.value || '').trim();
+    if (!text) {
+      return { ok: false, message: 'Isi pesan tidak boleh kosong.', field: messageField };
+    }
+    if (sender.length + text.length > 5000) {
+      return { ok: false, message: 'Total input pesan melebihi 5000 karakter.', field: messageField };
+    }
+    return { ok: true, message: '' };
+  }
+
+  $$('.field-input').forEach((field) => {
+    field.addEventListener('input', () => {
+      field.style.borderColor = '';
       setScanError('');
     });
-  }
+  });
 
   scanForm?.addEventListener('submit', (e) => {
     if (submitting) {
@@ -98,21 +164,19 @@
       return;
     }
 
-    const type = scanTypeInput?.value || 'url';
-    if (type !== 'url') {
-      e.preventDefault();
-      setScanError('Hanya pemindaian URL yang tersedia pada tahap ini.');
-      return;
-    }
+    const type = activeType();
+    let result;
+    if (type === 'email') result = validateEmailInput();
+    else if (type === 'message') result = validateMessageInput();
+    else result = validateUrlInput(urlField ? urlField.value : '');
 
-    const result = validateUrlInput(urlField ? urlField.value : '');
     if (!result.ok) {
       e.preventDefault();
       setScanError(result.message);
-      urlField?.focus();
-      if (urlField) {
-        urlField.style.borderColor = 'rgba(240,120,172,0.8)';
-        setTimeout(() => { urlField.style.borderColor = ''; }, 1200);
+      result.field?.focus();
+      if (result.field) {
+        result.field.style.borderColor = 'rgba(240,120,172,0.8)';
+        setTimeout(() => { result.field.style.borderColor = ''; }, 1200);
       }
       return;
     }
@@ -124,8 +188,7 @@
       scanSubmitBtn.disabled = true;
       scanSubmitBtn.classList.add('is-loading');
       scanSubmitBtn.setAttribute('aria-busy', 'true');
-      const label = $('.btn-label', scanSubmitBtn);
-      if (label) label.textContent = 'Menganalisis...';
+      updateSubmitLabel('Menganalisis...');
     }
   });
 
@@ -136,10 +199,11 @@
       scanSubmitBtn.disabled = false;
       scanSubmitBtn.classList.remove('is-loading');
       scanSubmitBtn.removeAttribute('aria-busy');
-      const label = $('.btn-label', scanSubmitBtn);
-      if (label) label.textContent = 'Analisis URL';
+      updateSubmitLabel();
     }
   });
+
+  updateSubmitLabel();
 
   // Scam Intelligence (search + filter + empty state)
   const intelSearch = $('#intelSearch');

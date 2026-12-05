@@ -5,51 +5,85 @@
 {% block content %}
 <section class="page-intro card">
   <div>
-    <p class="eyebrow">URL Scanner</p>
-    <h2>Periksa URL mencurigakan secara statis</h2>
-    <p class="lead">Masukkan URL yang ingin dianalisis. ScamCheck menjalankan sembilan pemeriksaan berbasis aturan dan menghitung Risk Score 0–100. <strong>URL tidak dikunjungi, tidak diunduh, dan tidak dikirim ke layanan eksternal.</strong></p>
+    <p class="eyebrow">Multi-Channel Scanner</p>
+    <h2>Periksa URL, email, atau pesan mencurigakan</h2>
+    <p class="lead">Masukkan konten yang ingin dianalisis. ScamCheck menjalankan pemeriksaan berbasis aturan dan menghitung Risk Score 0–100 untuk URL, email, atau pesan. <strong>Konten tidak dikirim ke layanan eksternal, tautan tidak dibuka, dan lampiran tidak dieksekusi.</strong></p>
   </div>
   <div class="sample-banner compact">
-    <span class="sample-badge">STATIC URL ANALYSIS</span>
-    <p>Hanya kanal URL yang aktif pada tahap ini.</p>
+    <span class="sample-badge">STATIC ANALYSIS</span>
+    <p>Analisis lokal untuk URL, Email, dan Pesan.</p>
   </div>
 </section>
 
 <section class="grid-scan">
   <div class="card">
     <div class="scanner-tabs" role="tablist" aria-label="Jenis pemindaian">
-      <button class="scan-tab {% if selected_type == 'url' %}active{% endif %}" data-type="url" role="tab" aria-selected="{{ 'true' if selected_type == 'url' else 'false' }}">URL</button>
-      <button class="scan-tab" data-type="email" role="tab" aria-selected="false" aria-disabled="true" disabled title="Belum tersedia pada tahap ini">Email <span class="tab-tag">Belum tersedia</span></button>
-      <button class="scan-tab" data-type="message" role="tab" aria-selected="false" aria-disabled="true" disabled title="Belum tersedia pada tahap ini">Pesan <span class="tab-tag">Belum tersedia</span></button>
+      <button class="scan-tab {% if selected_type == 'url' %}active{% endif %}" data-type="url" data-label="Analisis URL" role="tab" aria-selected="{{ 'true' if selected_type == 'url' else 'false' }}">URL</button>
+      <button class="scan-tab {% if selected_type == 'email' %}active{% endif %}" data-type="email" data-label="Analisis Email" role="tab" aria-selected="{{ 'true' if selected_type == 'email' else 'false' }}">Email</button>
+      <button class="scan-tab {% if selected_type == 'message' %}active{% endif %}" data-type="message" data-label="Analisis Pesan" role="tab" aria-selected="{{ 'true' if selected_type == 'message' else 'false' }}">Pesan</button>
     </div>
 
     <form action="{{ url_for('main.scan') }}" method="post" class="scan-form" id="scanForm" novalidate>
-      <input type="hidden" name="scan_type" id="scanTypeInput" value="url">
+      <input type="hidden" name="scan_type" id="scanTypeInput" value="{{ selected_type }}">
 
-      <div class="scan-panel active" data-panel="url">
+      <div class="scan-panel {% if selected_type == 'url' %}active{% endif %}" data-panel="url" aria-hidden="{{ 'false' if selected_type == 'url' else 'true' }}">
         <label class="field-label" for="urlInput">URL yang Akan Dianalisis</label>
         <input class="field-input" id="urlInput" name="url_input" type="text" inputmode="url" placeholder="https://example.com/login" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="2048" aria-describedby="urlHint scanError">
         <p class="field-hint" id="urlHint">Masukkan URL lengkap atau domain. Jangan masukkan kredensial (username/password) pada URL.</p>
-        <p class="field-error" id="scanError" role="alert" aria-live="assertive"></p>
       </div>
 
-      <div class="scan-panel" data-panel="email" aria-hidden="true">
-        <label class="field-label" for="emailInput">Isi Email / Cuplikan Header</label>
-        <textarea class="field-input field-textarea" id="emailInput" name="email_input" rows="8" placeholder="Kanal email belum tersedia..." maxlength="5000" disabled></textarea>
-        <p class="field-hint">Pemindaian Email belum diimplementasikan pada tahap ini.</p>
+      <div class="scan-panel {% if selected_type == 'email' %}active{% endif %}" data-panel="email" aria-hidden="{{ 'false' if selected_type == 'email' else 'true' }}">
+        <label class="field-label" for="emailSender">Alamat Pengirim (opsional)</label>
+        <input class="field-input" id="emailSender" name="email_sender" type="text" inputmode="email" placeholder="Bank BCA &lt;cs@contoh-domain.com&gt;" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="320">
+        <p class="field-hint">Boleh berupa alamat saja atau format nama &lt;alamat@domain&gt;. Kosongkan jika menempel header lengkap di isi email.</p>
+
+        <label class="field-label" for="emailSubject" style="margin-top:16px;">Subject (opsional)</label>
+        <input class="field-input" id="emailSubject" name="email_subject" type="text" placeholder="Verifikasi akun Anda segera" autocomplete="off" maxlength="500">
+
+        <label class="field-label" for="emailInput" style="margin-top:16px;">Isi Email / Cuplikan Header</label>
+        <textarea class="field-input field-textarea" id="emailInput" name="email_input" rows="8" placeholder="Tempel isi email atau header lengkap (From, Reply-To, Subject, Authentication-Results)..." maxlength="4200"></textarea>
+        <p class="field-hint">Email HTML diperlakukan sebagai teks. Gambar, lampiran, dan tautan tidak dibuka.</p>
       </div>
 
-      <div class="scan-panel" data-panel="message" aria-hidden="true">
-        <label class="field-label" for="messageInput">Pesan Mencurigakan</label>
-        <textarea class="field-input field-textarea" id="messageInput" name="message_input" rows="8" placeholder="Kanal pesan belum tersedia..." maxlength="5000" disabled></textarea>
-        <p class="field-hint">Pemindaian Pesan belum diimplementasikan pada tahap ini.</p>
+      <div class="scan-panel {% if selected_type == 'message' %}active{% endif %}" data-panel="message" aria-hidden="{{ 'false' if selected_type == 'message' else 'true' }}">
+        <div class="form-row">
+          <div>
+            <label class="field-label" for="messagePlatform">Platform (opsional)</label>
+            <select class="field-input" id="messagePlatform" name="message_platform">
+              <option value="">Tidak disebutkan</option>
+              <option value="SMS">SMS</option>
+              <option value="WhatsApp">WhatsApp</option>
+              <option value="Telegram">Telegram</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="messageSender">Pengirim (opsional)</label>
+            <input class="field-input" id="messageSender" name="message_sender" type="text" placeholder="Nomor atau nama pengirim" autocomplete="off" maxlength="200">
+          </div>
+        </div>
+
+        <label class="field-label" for="messageInput" style="margin-top:16px;">Isi Pesan</label>
+        <textarea class="field-input field-textarea" id="messageInput" name="message_input" rows="8" placeholder="Tempel isi SMS, WhatsApp, Telegram, atau pesan lain..." maxlength="4800"></textarea>
+        <p class="field-hint">Nomor rekening dan telepon ditampilkan sebagian pada bukti temuan.</p>
       </div>
+
+      <p class="field-error" id="scanError" role="alert" aria-live="assertive"></p>
+
+      <label class="consent-row" for="saveHistory">
+        <input type="hidden" name="save_history" value="0">
+        <input type="checkbox" id="saveHistory" name="save_history" value="1" {% if selected_type == 'url' %}checked{% endif %}>
+        <span>
+          <strong>Simpan hasil ke Scan History</strong>
+          <span class="muted small">Untuk email dan pesan, penyimpanan hanya dilakukan jika Anda menyetujuinya. Isi sensitif tetap disamarkan sebelum disimpan.</span>
+        </span>
+      </label>
 
       <div class="form-actions">
         <button type="submit" class="btn btn-primary" id="scanSubmitBtn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16L21 21"/></svg>
           <span class="btn-spinner" aria-hidden="true"></span>
-          <span class="btn-label">Analisis URL</span>
+          <span class="btn-label">{% if selected_type == 'email' %}Analisis Email{% elif selected_type == 'message' %}Analisis Pesan{% else %}Analisis URL{% endif %}</span>
         </button>
         <p class="muted small">Analisis statis berbasis aturan. Input diperlakukan sebagai teks tidak tepercaya dan di-escape saat ditampilkan.</p>
       </div>
@@ -58,12 +92,12 @@
 
   <div class="card info-card">
     <p class="eyebrow">Informasi Scanner</p>
-    <h3>Cara Kerja ScamCheck URL Scanner</h3>
+    <h3>Cara Kerja ScamCheck</h3>
     <div class="info-list">
-      <div class="info-item"><span class="info-dot green"></span><div><strong>Validasi Input</strong><p>URL diperiksa formatnya, dinormalisasi, dan dibatasi panjangnya sebelum analisis.</p></div></div>
-      <div class="info-item"><span class="info-dot pink"></span><div><strong>Sembilan Pemeriksaan Statis</strong><p>Sintaks, IP, karakter, kata kunci, subdomain, panjang, struktur, kemiripan domain, dan peniruan merek.</p></div></div>
+      <div class="info-item"><span class="info-dot green"></span><div><strong>Validasi Input</strong><p>Konten diperiksa formatnya, dibatasi panjangnya, dan dinormalisasi sebelum analisis.</p></div></div>
+      <div class="info-item"><span class="info-dot pink"></span><div><strong>Pemeriksaan Berbasis Konteks</strong><p>URL memakai sembilan pemeriksaan statis. Email dan pesan memakai pemeriksaan header, tautan, kredensial, pembayaran, urgensi, dan pola penipuan Indonesia.</p></div></div>
       <div class="info-item"><span class="info-dot green"></span><div><strong>Risk Score yang Dapat Dijelaskan</strong><p>Setiap indikator memiliki bukti, penjelasan, severity, dan kontribusi terhadap skor 0–100.</p></div></div>
-      <div class="info-item"><span class="info-dot pink"></span><div><strong>Tanpa Kunjungan ke URL</strong><p>ScamCheck tidak membuka URL, mengeksekusi konten, mengunduh berkas, atau memanggil layanan reputasi eksternal.</p></div></div>
+      <div class="info-item"><span class="info-dot pink"></span><div><strong>Tanpa Kunjungan ke Tautan</strong><p>ScamCheck tidak membuka URL, mengeksekusi konten, mengunduh lampiran, atau memanggil layanan reputasi eksternal.</p></div></div>
     </div>
     <div class="notice-box">
       <strong>Catatan Keamanan</strong>

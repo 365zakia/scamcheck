@@ -28,7 +28,8 @@ available at its own module path.
 
 from __future__ import annotations
 
-from .email_analysis import analyze_email
+from .email_analysis import analyze_email, build_email_content
+from .embedded_urls import analyze_embedded_urls
 from .engine import ENGINE_NAME, ENGINE_VERSION, analyze
 from .engine import analyze_url
 from .indonesian_patterns import analyze_indonesian_patterns
@@ -49,11 +50,13 @@ __all__ = [
     "RiskAssessment",
     "analyze",
     "analyze_email",
+    "analyze_embedded_urls",
     "analyze_indonesian_patterns",
     "analyze_keywords",
     "analyze_message",
     "analyze_social_engineering",
     "assess_risk",
+    "build_email_content",
     "validate_scan_input",
     # incoming static URL engine
     "MAX_URL_LENGTH",

@@ -1,6 +1,6 @@
 # Aturan Deteksi dan Risk Scoring
 
-Dokumen ini menjelaskan cara kerja Threat Scanner URL ScamCheck, seluruh aturan statis, pembobotan, batas kelompok, klasifikasi risiko, serta batasan yang perlu diketahui.
+Dokumen ini menjelaskan cara kerja Threat Scanner ScamCheck, seluruh aturan statis, pembobotan, batas kelompok, klasifikasi risiko, serta batasan yang perlu diketahui. Bagian 1-10 membahas engine URL statis; bagian 11 membahas engine multi-channel untuk Email dan Pesan.
 
 ## 1. Ruang Lingkup
 
@@ -284,7 +284,7 @@ Service layer `app/services/scan_service.py` mengubah output engine menjadi kont
 |---|---|---|
 | `completed` | Analisis selesai dan skor dihitung | 200 |
 | `invalid` | Input bukan URL yang didukung | 400 |
-| `unavailable` | Kanal Email/Pesan belum tersedia | 400 |
+| `unavailable` | Kanal tidak didukung pada kontrak endpoint tersebut | 400 |
 | `error` | Kegagalan internal, tanpa skor | 500 |
 
 Pada status `invalid`, `unavailable`, dan `error`, `risk_score` bernilai `null` dan tidak ada kesimpulan risiko yang dibuat.
@@ -319,3 +319,68 @@ Pengujian mencakup:
 - group caps, batas skor 29/30/59/60, dan kontribusi yang tidak melebihi 100;
 - integrasi Flask untuk halaman scanner, empty state, Low/Medium/High, input tidak valid, kanal yang belum tersedia, kegagalan internal, escaping, redaksi kredensial, dan endpoint JSON;
 - larangan akses jaringan selama pengujian melalui fixture pytest.
+
+## 11. Multi-Channel Email dan Message
+
+### 11.1 Ruang Lingkup
+
+Kanal **Email** dan **Pesan** memakai engine multi-kanal `app.detection.analyze()` dengan analisis statis:
+
+- tidak membuka tautan, gambar, atau lampiran;
+- email HTML diperlakukan sebagai teks dan di-escape saat ditampilkan;
+- tidak ada panggilan ke layanan pihak ketiga;
+- tautan di dalam konten diekstrak secara lokal.
+
+### 11.2 Modul yang Dijalankan
+
+| Modul | Fungsi |
+|---|---|
+| `email_analysis.py` | Header From/Reply-To/Subject, validasi alamat, domain pengirim lookalike, autentikasi SPF/DKIM/DMARC, ketidaksesuaian teks tautan, form password, lampiran berisiko |
+| `message_analysis.py` | Nomor rekening/telepon, tautan kontak langsung, tautan + ajakan tindakan, format pesan, konteks pengirim/platform |
+| `suspicious_keywords.py` | Aturan kata kunci yang mensyaratkan konteks (kredensial, pembayaran, hadiah, kurir, kerja, data pribadi) |
+| `social_engineering.py` | Urgensi, ancaman, kerahasiaan, klaim otoritas, akses jarak jauh, janji berlebihan |
+| `indonesian_patterns.py` | Skenario bank, e-wallet, kurir, pemerintah, hadiah, investasi, pinjaman, romance |
+| `embedded_urls.py` | Ekstraksi tautan → URL Parser → analisis URL statis |
+
+### 11.3 Penggunaan Ulang URL Parser
+
+- Tautan yang ditemukan di email/pesan divalidasi dengan `url_parser.parse_url()` lalu dianalisis dengan `url_analysis.analyze_url()`.
+- Domain pengirim email dianalisis dengan `parse_url()` lalu `checks.brand_impersonation` dan `checks.domain_similarity`.
+- Kedua jalur tidak dijalankan pada URL yang sama, sehingga indikator tidak dihitung ganda.
+
+Tautan yang tidak valid dilaporkan sebagai temuan informasi (`embed.invalid_url`, bobot 0, kategori `link`) dan **tidak** membatalkan penilaian email/pesan.
+
+### 11.4 Risk Scoring Multi-Channel
+
+| Skor | Level |
+|---|---|
+| 0-19 | Low |
+| 20-59 | Medium |
+| 60-100 | High |
+
+Skor dihitung dari bobot tertinggi per kategori, ditambah bonus keberagaman bila ada beberapa kategori kuat. Satu indikator saja tidak dapat mencapai High.
+
+> **Perbedaan ambang:** engine URL memakai Low 0-29, Medium 30-59, High 60-100. Engine multi-channel memakai Low 0-19, Medium 20-59, High 60-100. Skor dari kanal berbeda tidak dapat dibandingkan secara langsung.
+
+### 11.5 Persetujuan Penyimpanan
+
+- URL tetap disimpan otomatis seperti sebelumnya (dapat dibatalkan melalui checkbox).
+- Email dan pesan **tidak** disimpan secara default.
+- Penyimpanan hanya dilakukan bila pengguna mencentang **Simpan hasil ke Scan History**.
+- Data tetap melewati `redact_sensitive()` sebelum ditulis ke database.
+- Log aplikasi tidak mencatat isi email/pesan.
+
+### 11.6 Kontrak API
+
+`POST /api/scan` menerima `scan_type` `url`, `email`, atau `message`:
+
+- URL: kontrak `scan_service` yang sudah ada, dengan `analysis_status` dan `engine`.
+- Email/Pesan: hasil multi-kanal ditambah `analysis_status` (`completed`/`invalid`) dan `engine`.
+- API tidak menyimpan hasil ke Scan History.
+
+### 11.7 Batasan
+
+- Tidak ada pemeriksaan reputasi pengirim, DNS, atau lampiran yang dieksekusi.
+- Klaim identitas hanya diverifikasi dari teks, bukan dari sertifikat atau domain nyata.
+- Analisis kontekstual dapat menghasilkan false positive/false negative.
+- Hasil bukan jaminan bahwa email/pesan aman atau penipuan.

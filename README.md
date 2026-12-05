@@ -2,7 +2,7 @@
 
 ScamCheck adalah **Web-Based Phishing and Digital Scam Detection System** untuk tugas akhir mata kuliah Ethical Hacking. Aplikasi ini menyediakan Threat Scanner URL berbasis aturan statis, Risk Score 0-100, dan hasil analisis yang dapat dijelaskan.
 
-> **Status:** Threat Scanner URL sudah berjalan dengan Detection Engine statis. Kanal Email dan Pesan dinonaktifkan pada UI scanner. Riwayat pemindaian (Scan History) disimpan di database lokal. Dashboard, Scam Intelligence, dan statistik ringkasan laporan masih memakai data sampel/pratinjau.
+> **Status:** Threat Scanner kini melayani URL, Email, dan Pesan dengan Detection Engine statis. Riwayat pemindaian Email/Pesan hanya disimpan bila pengguna menyetujuinya. Dashboard, Scam Intelligence, dan statistik ringkasan laporan masih memakai data sampel/pratinjau.
 
 ## Status Proyek
 
@@ -11,26 +11,25 @@ Tahap saat ini: **Detection Engine berbasis aturan sudah aktif**. Tersedia dua m
 - **Multi-channel `analyze()`** (`app.detection.analyze`) — menganalisis URL, email, dan pesan secara statis dan menampilkan indikator, penjelasan per temuan, kategori risiko, skor, dan rekomendasi.
 - **Static URL `analyze_url()`** (`app.detection.analyze_url`) — sembilan pemeriksaan URL berbasis aturan dengan Risk Score 0-100, penanganan input tidak valid, dan kontribusi per kelompok.
 
-Pemindaian yang valid disimpan ke database SQLite lokal dengan data sensitif disamarkan (Scan History). Dashboard, Scam Intelligence, dan statistik ringkasan laporan **masih memakai data sampel** berlabel. Ekspor PDF adalah pratinjau laporan sampel. Integrasi AI belum aktif; AI bukan mesin deteksi.
+Pemindaian URL yang valid disimpan ke database SQLite lokal dengan data sensitif disamarkan (Scan History). Email dan pesan hanya disimpan jika pengguna memberikan persetujuan eksplisit. Dashboard, Scam Intelligence, dan statistik ringkasan laporan **masih memakai data sampel** berlabel. Ekspor PDF adalah pratinjau laporan sampel. Integrasi AI belum aktif; AI bukan mesin deteksi.
 
 ## Status Aktif
 
 ### Sudah berjalan
 
 - Validasi dan normalisasi URL tanpa mengunjungi alamat tersebut.
-- Multi-Channel Scanner pada backend `POST /scan` untuk pesan multi-kanal dan `POST /scan` URL (analisis statis berbasis aturan). URL dirender dengan engine URL statis + riwayat; pesan dirender dengan `analyze()`. `POST /scan` kanal email ditolak 400; `app.detection.analyze("email", ...)` tetap tersedia.
+- Multi-Channel Scanner pada `POST /scan` untuk URL, Email, dan Pesan. URL dirender dengan engine URL statis; Email dan Pesan dirender dengan `analyze()` multi-kanal. Email menerima alamat pengirim, subject, dan isi; pesan menerima platform, pengirim opsional, dan isi.
 - Sembilan pemeriksaan URL statis pada engine URL: sintaks URL, IP hostname, karakter mencurigakan, kata kunci, subdomain, panjang URL, struktur menyesatkan, kemiripan domain, dan peniruan merek.
 - Risk Score 0-100 dengan klasifikasi **Low**, **Medium**, dan **High** (multi-channel) atau Low/Medium/High pada engine URL statis.
 - Pembatasan kontribusi per kelompok indikator agar indikator yang saling terkait tidak dihitung berulang.
 - Halaman **Analysis Result** yang memakai data backend nyata (tidak ada data sampel palsu).
-- Penanganan hasil Low/Medium/High, URL bersih, input tidak valid, analisis gagal, dan kanal yang belum tersedia.
-- Endpoint HTML `POST /scan` dan endpoint JSON `POST /api/scan`.
-- Penyimpanan riwayat pemindaian nyata ke database SQLite + Scan History (`/history`) dengan pencarian, filter, paginasi, dan redaksi data sensitif.
+- Penanganan hasil Low/Medium/High, konten bersih, input tidak valid, dan analisis gagal.
+- Endpoint HTML `POST /scan` dan endpoint JSON `POST /api/scan` untuk URL, Email, dan Pesan.
+- Penyimpanan riwayat pemindaian nyata ke database SQLite + Scan History (`/history`) dengan pencarian, filter, paginasi, dan redaksi data sensitif. Penyimpanan Email/Pesan bersifat opt-in.
 - Pengujian otomatis dengan pytest, termasuk pengujian integrasi Flask dan larangan akses jaringan.
 
 ### Masih sampel / belum tersedia
 
-- Tab Email dan Pesan pada UI scanner dinonaktifkan; `POST /scan` kanal email ditolak 400, sedangkan backend multi-kanal `analyze()` (email/pesan) tetap tersedia.
 - Dashboard, Scam Intelligence, dan statistik ringkasan Reports masih memakai data sampel berlabel; riwayat Reports memakai data tersimpan.
 - Ekspor PDF masih berupa pratinjau laporan sampel, bukan laporan per pemindaian.
 - Integrasi AI. AI tidak dipakai pada Threat Scanner dan tidak menjadi mesin deteksi.
@@ -38,11 +37,11 @@ Pemindaian yang valid disimpan ke database SQLite lokal dengan data sensitif dis
 
 ## Fitur
 
-1. **Multi-Channel Scanner (backend)** - Analisis URL, email, dan pesan secara statis; UI scanner mengaktifkan URL, `/scan` email ditolak.
+1. **Multi-Channel Scanner** - Analisis URL, email, dan pesan secara statis melalui satu halaman Threat Scanner dengan tab per kanal.
 2. **Rule-Based Detection** - Modul terpisah untuk URL, email, pesan, keyword kontekstual, social engineering, dan pola scam Indonesia.
 3. **Explainable Risk Scoring** - Setiap temuan memiliki indikator dan penjelasan; skor bersifat indikatif, bukan kepastian.
 4. **Indonesian Scam Recognition** - Pengenalan pola perbankan, e-wallet, pengiriman, lowongan kerja, hadiah, investasi, pinjaman, dan romance scam.
-5. **Scan History** - Riwayat pemindaian nyata di database SQLite; dashboard/intelligence/laporan tetap berlabel data sampel.
+5. **Scan History** - Riwayat pemindaian nyata di database SQLite; Email/Pesan hanya disimpan dengan persetujuan pengguna. Dashboard/intelligence/laporan tetap berlabel data sampel.
 6. **Static URL Analysis (engine URL)** - Sembilan lapisan pemeriksaan dengan Risk Score 0-100, bukti, penjelasan, severity, kontribusi per kelompok.
 7. **Input Safety** - Input diperlakukan sebagai teks tidak tepercaya, dibatasi panjangnya, dan di-escape saat ditampilkan.
 8. **JSON API** - Endpoint `POST /api/scan` untuk integrasi dan pengujian.
@@ -53,12 +52,13 @@ Pemindaian yang valid disimpan ke database SQLite lokal dengan data sensitif dis
 Modul berada di `app/detection/`. Sebagian besar nama modul di bawah merujuk engine multi-kanal; engine URL statis menambahkan `url_parser.py`, `scoring.py`, `checks/`, dan `brands.py`, dan tetap memakai `Finding` yang sama.
 
 - `url_analysis.py` - pemeriksaan domain, IP/internal host, lookalike brand, shortener, TLD, path sensitif, file berisiko, dan obfuscation URL.
-- `email_analysis.py` - header pengirim/Reply-To, authentication failure, ketidaksesuaian teks tautan, form password, dan lampiran berisiko.
-- `message_analysis.py` - nomor rekening/telepon, tautan dengan ajakan bertindak, serta format pesan yang menekan.
+- `email_analysis.py` - input terstruktur From/Subject/body, validasi pengirim, domain lookalike (checks), header Reply-To, authentication failure, ketidaksesuaian teks tautan, form password, dan lampiran berisiko.
+- `message_analysis.py` - konteks pengirim/platform, nomor rekening/telepon, tautan kontak langsung, tautan dengan ajakan bertindak, serta format pesan yang menekan.
+- `embedded_urls.py` - ekstraksi tautan dari email/pesan, validasi lewat URL Parser, lalu analisis URL statis tanpa membuka tautan.
 - `suspicious_keywords.py` - aturan kata kunci yang mensyaratkan konteks, bukan satu kata kunci tunggal.
 - `social_engineering.py` - klaim otoritas, urgensi, ancaman, kerahasiaan, akses jarak jauh, dan janji berlebihan.
 - `indonesian_patterns.py` - kombinasi brand/scenario dengan permintaan kredensial, pembayaran, verifikasi, atau tautan.
-- `risk_scoring.py` - skor indikatif Low `0-19`, Medium `20-59`, High `60-100`.
+- `risk_scoring.py` - skor multi-channel Low `0-19`, Medium `20-59`, High `60-100`. Engine URL memakai ambang terpisah Low `0-29`, Medium `30-59`, High `60-100`; skor dari kanal berbeda tidak dapat dibandingkan langsung.
 - `engine.py` - orkestrasi, deduplikasi temuan, validasi input, dan penyusunan hasil; juga engine URL statis `analyze_url`.
 - `url_parser.py` - parsing, validasi, normalisasi URL (hanya `http`/`https`, batas panjang, redaksi kredensial).
 - `scoring.py` - group caps dan klasifikasi risiko untuk engine URL statis.
@@ -97,7 +97,7 @@ python -m pytest -q
 - **Detection utilities:** Python Regex, tldextract, RapidFuzz
 - **Report:** ReportLab (masih laporan sampel/pratinjau)
 - **Testing:** pytest
-- **AI:** Tidak digunakan pada tahap URL Scanner
+- **AI:** Tidak digunakan pada Threat Scanner (URL, Email, Pesan)
 
 ## Struktur Proyek
 
@@ -164,11 +164,15 @@ ScamCheck/
 ### Threat Scanner
 
 1. Buka menu **Threat Scanner**.
-2. Masukkan URL, misalnya `https://example.com/login`.
-3. Klik **Analisis URL**.
-4. Halaman **Analysis Result** menampilkan skor, tingkat risiko, indikator, bukti, penjelasan, rekomendasi, cakupan pemeriksaan, dan kontribusi skor per kelompok.
+2. Pilih tab **URL**, **Email**, atau **Pesan**.
+   - URL: masukkan tautan, misalnya `https://example.com/login`.
+   - Email: isi alamat pengirim, subject, dan/atau isi email.
+   - Pesan: pilih platform (opsional), isi pengirim (opsional), dan isi pesan.
+3. Centang **Simpan hasil ke Scan History** bila ingin menyimpan hasil. Untuk Email dan Pesan, penyimpanan hanya dilakukan dengan persetujuan ini.
+4. Klik tombol analisis.
+5. Halaman **Analysis Result** menampilkan skor, tingkat risiko, indikator, bukti, penjelasan, rekomendasi, dan kontribusi skor.
 
-Tab **Email** dan **Pesan** tetap terlihat tetapi dinonaktifkan dengan label **Belum tersedia**.
+> Skor URL dan skor Email/Pesan memakai ambang berbeda. Jangan membandingkan skor antarkanal secara langsung.
 
 ### JSON API
 
@@ -182,16 +186,37 @@ Content-Type: application/json
 }
 ```
 
+Email dan pesan memakai endpoint yang sama:
+
+```json
+{
+  "scan_type": "email",
+  "email_sender": "Bank BCA <cs@bca-secure.example>",
+  "email_subject": "Verifikasi akun",
+  "email_input": "Kirim OTP Anda melalui tautan ini."
+}
+```
+
+```json
+{
+  "scan_type": "message",
+  "message_input": "Anda menang undian. Kirim OTP lalu transfer biaya admin.",
+  "message_sender": "Hadiah Resmi",
+  "message_platform": "WhatsApp"
+}
+```
+
 Endpoint mengembalikan JSON dengan field utama:
 
 - `analysis_status`: `completed`, `invalid`, `unavailable`, atau `error`
+- `engine`: nama mesin analisis yang digunakan
 - `risk_score`, `risk_level`, `risk_class`, `risk_label`
-- `indicators` dan `checks`
-- `score_breakdown`
+- `indicators` dan `checks` (URL) atau `findings` (Email/Pesan)
+- `score_breakdown` (URL) atau `category_scores` (Email/Pesan)
 - `explanation` dan `recommendations`
 - `error_code` dan `error_message` jika analisis tidak selesai
 
-Status HTTP: `200` untuk hasil selesai, `400` untuk input tidak valid atau kanal yang belum tersedia, `500` untuk kegagalan internal.
+Status HTTP: `200` untuk hasil selesai, `400` untuk input tidak valid atau kanal yang tidak didukung, `500` untuk kegagalan internal. API tidak menyimpan hasil ke Scan History.
 
 ## Pengujian
 
@@ -212,7 +237,8 @@ Suite mencakup validasi URL normal, URL tanpa skema, IPv4/IPv6, URL kosong, URL 
 - Hasil dapat mengandung **false positive** atau **false negative** dan bukan jaminan bahwa URL aman atau berbahaya.
 - Dataset merek bersifat kecil, lokal, dan harus direview manual. Dataset ini bukan basis data reputasi.
 - Domain internasional dan teknik homograph dapat menghasilkan keterbatasan deteksi.
-- Pemindaian yang valid disimpan ke database lokal dengan data sensitif disamarkan; database tidak pernah dibaca/ditulis oleh proses analisis URL itu sendiri.
+- Pemindaian URL yang valid disimpan ke database lokal dengan data sensitif disamarkan. Email dan pesan hanya disimpan bila pengguna menyetujuinya; tanpa persetujuan, isi mentah tidak ditulis ke database.
+- Log aplikasi tidak mencatat isi email/pesan; hanya kesalahan teknis yang dicatat.
 - Jangan memasukkan password, OTP, PIN, atau kredensial sensitif ke dalam formulir scanner.
 
 ## Identitas Desain

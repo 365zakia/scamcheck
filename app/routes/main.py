@@ -12,6 +12,7 @@ from flask import (
 
 from app.database import get_dashboard_stats, get_scan, list_scans, save_scan
 from app.detection import analyze as analyze_content
+from app.detection import build_email_content
 from app.services.report_service import generate_sample_report_pdf
 from app.services.sample_data import (
     get_dashboard_data,
@@ -42,11 +43,14 @@ def dashboard():
 
 @main_bp.route("/scanner", methods=["GET"])
 def scanner():
-    # Threat Scanner exposes the static URL analyzer on the URL tab. Email and
-    # message channels remain visible in the UI but are marked unavailable;
-    # the multi-channel backend remains available via ``POST /scan`` (message)
-    # and ``app.detection.analyze``.
-    return render_template("scanner.html", active_page="scanner", selected_type="url")
+    # Threat Scanner exposes all three static channels. The active tab can be
+    # selected through ``?type=`` so links and tests can target a channel.
+    selected_type = request.args.get("type", "url").lower()
+    if selected_type not in SCAN_TYPES:
+        selected_type = "url"
+    return render_template(
+        "scanner.html", active_page="scanner", selected_type=selected_type
+    )
 
 
 @main_bp.route("/scan", methods=["POST"])
@@ -55,34 +59,43 @@ def scan():
 
     All input is treated as untrusted text. The detector performs static
     analysis only and never visits the submitted URL. Valid, assessed results
-    are saved to scan history after sensitive values are redacted.
+    may be saved to scan history after sensitive values are redacted.
 
-    Merge note: both engines are preserved. ``scan_type == "url"`` is rendered
-    with the incoming static URL engine (:func:`app.detection.analyze_url` /
+    Both engines are preserved. ``scan_type == "url"`` is rendered with the
+    incoming static URL engine (:func:`app.detection.analyze_url` /
     :mod:`app.services.scan_service`); scan history is recorded via the
-    multi-channel :func:`app.detection.analyze`. ``scan_type == "message"``
-    uses the multi-channel engine and saves history. The incoming
-    ``scan_type == "email" -> 400`` contract is applied; email analysis remains
-    available directly via ``app.detection.analyze("email", ...)``. The
-    incoming static URL flow is also exposed via :func:`app.detection.analyze_url`
-    and the ``POST /api/scan`` endpoint.
+    multi-channel :func:`app.detection.analyze`. ``scan_type`` ``email`` and
+    ``message`` use the multi-channel engine. Email structured fields
+    (sender/subject/body) are composed by
+    :func:`app.detection.build_email_content`; message sender/platform are
+    passed as context. Persistence for email/message is opt-in through the
+    ``save_history`` form field.
     """
 
     scan_type = request.form.get("scan_type", "url").lower()
     if scan_type not in SCAN_TYPES:
         scan_type = "url"
 
-    content_map = {
-        "url": request.form.get("url_input", ""),
-        "email": request.form.get("email_input", ""),
-        "message": request.form.get("message_input", ""),
-    }
-    content = content_map.get(scan_type, "")
-
-    # Incoming amel contract: email channel is explicitly unavailable on /scan.
     if scan_type == "email":
-        analysis = build_unavailable_analysis(scan_type)
-        return render_template("analysis_result.html", active_page="scanner", analysis=analysis), 400
+        content = build_email_content(
+            request.form.get("email_sender", ""),
+            request.form.get("email_subject", ""),
+            request.form.get("email_input", ""),
+        )
+    else:
+        content_map = {
+            "url": request.form.get("url_input", ""),
+            "message": request.form.get("message_input", ""),
+        }
+        content = content_map.get(scan_type, "")
+
+    # Persistence is opt-in for email/message content. URL keeps its existing
+    # auto-save behaviour when the form field is absent (API/backward compat),
+    # while the UI can still opt out through the checkbox (hidden "0" + "1").
+    save_values = request.form.getlist("save_history")
+    should_save = (
+        scan_type == "url" if not save_values else "1" in save_values
+    )
 
     if scan_type == "url":
         # incoming static URL engine (app.services.scan_service -> analyze_url)
@@ -90,7 +103,7 @@ def scan():
         # Rendered result uses the incoming scan_service shape. Scan history is
         # independently recorded via the multi-channel engine (same as before),
         # so no saved-history feature is lost; invalid/error scans are not saved.
-        if analysis.get("analysis_status") == "completed":
+        if should_save and analysis.get("analysis_status") == "completed":
             try:
                 history_result = analyze_content("url", content)
                 if history_result.get("valid") and history_result.get("risk_assessed"):
@@ -99,9 +112,14 @@ def scan():
                 current_app.logger.exception("Failed to save scan history")
         return render_template("analysis_result.html", active_page="scanner", analysis=analysis), _analysis_status_code(analysis)
 
-    analysis = analyze_content(scan_type, content)
+    analysis = analyze_content(
+        scan_type,
+        content,
+        sender=request.form.get("message_sender", ""),
+        platform=request.form.get("message_platform", ""),
+    )
 
-    if analysis.get("valid") and analysis.get("risk_assessed"):
+    if should_save and analysis.get("valid") and analysis.get("risk_assessed"):
         try:
             save_scan(analysis)
         except Exception:  # pragma: no cover - defensive logging only
@@ -113,22 +131,48 @@ def scan():
 
 @main_bp.route("/api/scan", methods=["POST"])
 def api_scan():
-    """JSON API for the static URL analysis flow (incoming change)."""
+    """JSON API for static URL, email, and message analysis.
+
+    The URL response keeps the existing ``scan_service`` contract. Email and
+    message responses use the multi-channel result plus an explicit
+    ``analysis_status`` (``completed``/``invalid``) and the engine name. API
+    scans are never persisted to scan history.
+    """
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         data = request.form
 
     scan_type = str(data.get("scan_type", "url")).lower()
-    if scan_type != "url":
+
+    if scan_type == "url":
+        raw_url = data.get("url_input", data.get("url", ""))
+        if not isinstance(raw_url, str):
+            raw_url = ""
+        analysis = analyze_url_input(raw_url)
+        return jsonify(analysis), _analysis_status_code(analysis)
+
+    if scan_type not in {"email", "message"}:
         return jsonify(build_unavailable_analysis(scan_type)), 400
 
-    raw_url = data.get("url_input", data.get("url", ""))
-    if not isinstance(raw_url, str):
-        raw_url = ""
+    if scan_type == "email":
+        content = build_email_content(
+            str(data.get("email_sender", "")),
+            str(data.get("email_subject", "")),
+            str(data.get("email_input", data.get("content", ""))),
+        )
+    else:
+        content = str(data.get("message_input", data.get("content", "")))
 
-    analysis = analyze_url_input(raw_url)
-    return jsonify(analysis), _analysis_status_code(analysis)
+    analysis = analyze_content(
+        scan_type,
+        content,
+        sender=str(data.get("message_sender", "")),
+        platform=str(data.get("message_platform", "")),
+    )
+    completed = bool(analysis.get("valid") and analysis.get("risk_assessed"))
+    analysis["analysis_status"] = "completed" if completed else "invalid"
+    return jsonify(analysis), 200 if completed else 400
 
 
 def _analysis_status_code(analysis: dict) -> int:
