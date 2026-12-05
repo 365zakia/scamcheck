@@ -141,6 +141,41 @@
     }
   });
 
+  // Scam Intelligence (search + filter + empty state)
+  const intelSearch = $('#intelSearch');
+  const intelFilter = $('#intelCategoryFilter');
+  const intelGrid = $('#intelGrid');
+  const intelCards = $$('.intel-card[data-category-id]');
+  const intelEmpty = $('#intelEmptyState');
+  const intelCount = $('#intelResultCount');
+  const intelReset = $('#intelReset');
+  function applyIntelFilters() {
+    if (!intelGrid || !intelCards.length) return;
+    const q = (intelSearch?.value || '').trim().toLowerCase();
+    const category = intelFilter?.value || 'all';
+    let visible = 0;
+    intelCards.forEach((card) => {
+      const haystack = (card.dataset.search || card.textContent || '').toLowerCase();
+      const matchQuery = !q || haystack.includes(q);
+      const matchCategory = category === 'all' || card.dataset.categoryId === category;
+      const show = matchQuery && matchCategory;
+      card.hidden = !show;
+      card.style.display = show ? '' : 'none';
+      if (show) visible += 1;
+    });
+    if (intelCount) intelCount.textContent = visible + ' kategori ditampilkan';
+    if (intelEmpty) intelEmpty.hidden = visible !== 0;
+  }
+  intelSearch?.addEventListener('input', applyIntelFilters);
+  intelFilter?.addEventListener('change', applyIntelFilters);
+  intelReset?.addEventListener('click', () => {
+    if (intelSearch) intelSearch.value = '';
+    if (intelFilter) intelFilter.value = 'all';
+    applyIntelFilters();
+    intelSearch?.focus();
+  });
+  applyIntelFilters();
+
   // Settings (localStorage)
   const SETTINGS_KEY = 'scamcheck_settings';
   const defaults = { compactMode: false, reduceGlow: false, showSampleBanners: true };
