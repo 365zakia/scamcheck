@@ -1,13 +1,12 @@
-git commit -m "test(reports): add PDF report button test and update regression tests""""Regression tests: URL consistency, brand false positives, Flask security.
-
+"""Regression tests: URL consistency, brand false positives, Flask security.
 These tests cover the audit findings fixed in Tahap 1/Tahap 3:
 
-* one URL analysis object feeds the result page, history, dashboard
+- one URL analysis object feeds the result page, history, dashboard
   statistics, detail page, JSON API and PDF (no second-engine re-analysis),
-* official service domains are not flagged as brand impersonation while
+- official service domains are not flagged as brand impersonation while
   lookalike domains still are,
-* CSRF protection, security headers, request-size limit and rate limiting,
-* actual-scan PDF content (extracted from the generated PDF stream).
+- CSRF protection, security headers, request-size limit and rate limiting,
+- actual-scan PDF content (extracted from the generated PDF stream).
 """
 
 from __future__ import annotations
@@ -57,10 +56,6 @@ def _pdf_text(pdf: bytes) -> str:
 def _keys(result) -> set[str]:
     return {item["key"] for item in result["scored"]["indicators"]}
 
-
-# ---------------------------------------------------------------------------
-# 1.1 / 2.1(1-2): one analysis object everywhere
-# ---------------------------------------------------------------------------
 
 
 def test_url_scan_result_history_and_api_are_consistent(client, app):
@@ -141,9 +136,6 @@ def test_dashboard_counts_use_the_stored_url_result(client, app):
     assert b"DATA SAMPEL" not in dashboard.data
 
 
-# ---------------------------------------------------------------------------
-# 1.2 / 2.1(3-4): official domains vs lookalikes
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -283,9 +275,6 @@ def test_oversized_request_is_rejected_with_413(client):
     assert response.status_code == 413
 
 
-# ---------------------------------------------------------------------------
-# 2.1(5-7,11-12,14): validation, redaction, consent, error handling
-# ---------------------------------------------------------------------------
 
 
 def test_unknown_scan_type_is_rejected_html_and_api(client):
@@ -380,9 +369,6 @@ def test_api_internal_error_is_reported_without_traceback(client, monkeypatch):
     assert b"simulated failure" not in response.data
 
 
-# ---------------------------------------------------------------------------
-# 3.1 / 2.1(13): PDF from the actual scan
-# ---------------------------------------------------------------------------
 
 
 def test_pdf_report_matches_actual_scan(client, app):
